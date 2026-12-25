@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheelshift · Python wheel comparisons</title>
+<meta name="description" content="Review Python wheel changes in your terminal and GitHub Actions. Try a searchable report and compare your own builds.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fafbf9;color:#172a41;font:17px/1.6 system-ui}main,nav{max-width:1080px;margin:auto;padding:0 5%}
+nav{display:flex;align-items:center;gap:24px;padding-block:24px;font-size:15px}strong{margin-right:auto;font-size:20px;letter-spacing:-.6px}
+a{color:#006950;text-underline-offset:4px}header{padding:7vh 0 5vh;display:grid;grid-template-columns:1.2fr 1fr;gap:5%;align-items:center}
+small{font: bold 13px monospace;color:#006950;letter-spacing:.13em}
+h1{font-size:clamp(44px,5vw,74px);line-height:1.04;letter-spacing:-.055em;margin:20px 0}h2{letter-spacing:-.03em;margin-top:0}
+p{max-width:70ch;color:#41546a}pre{padding:20px;background:#12273e;color:#e8f5fa;border-radius:12px;overflow:auto;font:15px/1.75 monospace}
+span{color:#7eebc2}b{color:#ffd296}section{padding:32px 0;border-top:1px solid #d2dbdf}code{color:#006950;overflow-wrap:anywhere}
+article{min-width:0}header a{display:inline-block;background:#076b56;color:white;border-radius:7px;padding:11px 18px;text-decoration:none;font-weight:600}
+@media(max-width:800px){header{display:block}nav{gap:12px;flex-wrap:wrap}pre{font-size:13px}}
+</style>
+</head>
+<body>
+<nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
+<main>
+<header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.2.0</small>
+<h1>What changed in your wheel?</h1>
+<p>Find missing files, changed function signatures and dependency conflicts before you publish. Compare two builds without installing either one.</p>
+<a href="example.html">Explore a sample report →</a></article>
+<article><pre><span>$</span> wheelshift old.whl new.whl --api
+
+orchard  1.0 → 1.1   (+3 B)
+
+<b>REVIEW</b>  api.changed
+        main() → main(fruit)
+
+<b>REVIEW</b>  command.removed
+        harvest
+
+<b>REVIEW</b>  file.removed
+        orchard/py.typed</pre></article></header>
+<section id="start"><h2>Compare your first pair</h2>
+<p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths.</p>
+<pre>python -m pip install wheelshift
+wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
+<p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout.</p>
+<p>To reproduce the example, clone the <a href="https://github.com/ActuallySeamless/Wheelshift">repository</a> and run these commands in the checkout.</p>
+<pre>python examples/demo.py
+wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --api --pin rich==12</pre></section>
+<section id="ci"><h2>Review a pull request</h2>
+<p>Build the base and candidate wheels into separate directories. Add this step to an Ubuntu job with Python 3.10+ available. Each glob must match one wheel.</p>
+<pre>- uses: ActuallySeamless/Wheelshift@v0.2.0
+  with:
+    before: baseline/dist/*.whl
+    after: dist/*.whl
+    api: 'true'
+    fail-on-review: 'true'</pre>
+<p>The action writes a job summary and <code>wheelshift.html</code>. <a href="https://github.com/ActuallySeamless/Wheelshift/blob/main/.github/workflows/review.yml">View the full workflow</a>. The CLI returns 0 on success, 1 for review items when <code>--fail-on-review</code> is enabled, and 2 for input errors.</p></section>
+<section><h2>Use the Python library</h2>
+<pre>from wheelshift import compare
+
+report = compare("old.whl", "new.whl", api=True, pins=["rich==12"])
+for change in report.changes:
+    print(change.severity, change.kind, change.detail)</pre>
+<p>API checks inspect public definitions in Python source. A changed signature may be compatible. Pin checks use the current interpreter and direct requirements only. <a href="https://github.com/ActuallySeamless/Wheelshift#scope">Read the limits</a>.</p></section>
+<section><h2>Contribute</h2><p>Have an example that Wheelshift should catch? <a href="https://github.com/ActuallySeamless/Wheelshift/issues">Open an issue</a> with a small synthetic example, or browse the <a href="https://github.com/ActuallySeamless/Wheelshift/blob/main/ROADMAP.md">roadmap</a>.</p></section>
+</main></body></html>
