@@ -1,0 +1,154 @@
+"""Read distribution metadata and compare the installed payload."""
+
+from __future__ import annotations
+
+import configparser
+import re
+from dataclasses import dataclass
+from email.parser import BytesHeaderParser
+from pathlib import Path
+from zipfile import ZipFile
+
+
+@dataclass(frozen=True)
+class Change:
+    severity: str
+    kind: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class Report:
+    project: str
+    before: str
+    after: str
+    size_delta: int
+    changes: tuple[Change, ...]
+
+    @property
+    def needs_review(self) -> bool:
+        return any(change.severity == "review" for change in self.changes)
+
+
+@dataclass
+class _Wheel:
+    name: str
+    version: str
+    python: str
+    dependencies: set[str]
+    commands: dict[str, str]
+    files: dict[str, tuple[int, int]]
+
+    @property
+    def size(self) -> int:
+        return sum(size for size, _ in self.files.values())
+
+
+def _metadata(archive: ZipFile, path: str) -> bytes:
+    with archive.open(path) as stream:
+        data = stream.read(4_194_305)
+    if len(data) > 4_194_304:
+        raise ValueError(f"{path} exceeds the 4 MiB metadata limit")
+    return data
+
+
+def _commands(data: bytes) -> dict[str, str]:
+    parser = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    parser.optionxform = str  # type: ignore[method-assign]
+    try:
+        parser.read_string(data.decode("utf-8"))
+    except configparser.Error as exc:
+        raise ValueError("invalid entry_points.txt") from exc
+    return (
+        dict(parser.items("console_scripts"))
+        if parser.has_section("console_scripts")
+        else {}
+    )
+
+
+def _read(path: str | Path) -> _Wheel:
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("duplicate archive member")
+        roots = [
+            n.split("/")[0]
+            for n in names
+            if re.fullmatch(r"[^/]+\.dist-info/METADATA", n)
+        ]
+        if len(roots) != 1:
+            raise ValueError("expected one top-level .dist-info/METADATA")
+        root = roots[0]
+        headers = BytesHeaderParser().parsebytes(_metadata(archive, root + "/METADATA"))
+        if headers.defects or any(
+            len(headers.get_all(key, [])) != 1 for key in ("Name", "Version")
+        ):
+            raise ValueError("invalid or missing Name/Version metadata")
+        name = re.sub(r"[-_.]+", "-", str(headers["Name"]).strip()).lower()
+        version = str(headers["Version"]).strip()
+        if not name or not version:
+            raise ValueError("empty Name or Version")
+        entry = root + "/entry_points.txt"
+        commands = _commands(_metadata(archive, entry)) if entry in names else {}
+        data_prefix = root.removesuffix(".dist-info") + ".data/"
+        files = {}
+        for info in archive.infolist():
+            member = info.filename
+            if info.is_dir() or member.startswith(root + "/"):
+                continue
+            if member.startswith(data_prefix):
+                member = ".data/" + member.removeprefix(data_prefix)
+            if member in files:
+                raise ValueError(f"ambiguous member: {member}")
+            files[member] = (info.file_size, info.CRC)
+        return _Wheel(
+            name,
+            version,
+            str(headers.get("Requires-Python", "")).strip(),
+            {str(d).strip() for d in headers.get_all("Requires-Dist", [])},
+            commands,
+            files,
+        )
+
+
+def compare(before: str | Path, after: str | Path) -> Report:
+    """Compare two wheel paths in release order, without installing either."""
+    old, new = _read(before), _read(after)
+    if old.name != new.name:
+        raise ValueError(f"different projects: {old.name} and {new.name}")
+    changes = []
+    if old.python != new.python:
+        changes.append(
+            Change(
+                "review",
+                "python.changed",
+                f"{old.python or 'unspecified'} -> {new.python or 'unspecified'}",
+            )
+        )
+    for dep in sorted(old.dependencies - new.dependencies):
+        changes.append(Change("review", "dependency.removed", dep))
+    for dep in sorted(new.dependencies - old.dependencies):
+        changes.append(Change("review", "dependency.added", dep))
+    for cmd in sorted(old.commands.keys() | new.commands.keys()):
+        if cmd not in new.commands:
+            changes.append(Change("review", "command.removed", cmd))
+        elif cmd not in old.commands:
+            changes.append(Change("info", "command.added", cmd))
+        elif old.commands[cmd] != new.commands[cmd]:
+            changes.append(
+                Change(
+                    "review",
+                    "command.changed",
+                    f"{cmd}: {old.commands[cmd]} -> {new.commands[cmd]}",
+                )
+            )
+    for path in sorted(old.files.keys() | new.files.keys()):
+        if path not in new.files:
+            changes.append(Change("review", "file.removed", path))
+        elif path not in old.files:
+            changes.append(Change("info", "file.added", path))
+        elif old.files[path] != new.files[path]:
+            changes.append(Change("info", "file.changed", path))
+    return Report(
+        old.name, old.version, new.version, new.size - old.size, tuple(changes)
+    )
