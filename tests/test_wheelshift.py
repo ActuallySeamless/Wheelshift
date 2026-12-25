@@ -39,6 +39,30 @@ class WheelTests(unittest.TestCase):
         self.assertFalse(compare(self.old, self.new).changes)
         self.assertIn("No tracked changes", self.run_cli()[1])
 
+    def test_data_and_platform_payloads(self):
+        for path in (
+            ".data/scripts/harvest",
+            ".data/purelib/orchard/tools.py",
+            "orchard/_native.cpython-312-x86_64-linux-gnu.so",
+        ):
+            with self.subTest(path=path):
+                for version in ("1", "2"):
+                    member = (
+                        f"orchard-{version}{path}"
+                        if path.startswith(".data/")
+                        else path
+                    )
+                    build(self.folder, version, files={member: "# synthetic payload"})
+
+                self.assertFalse(compare(self.old, self.new).changes)
+                build(self.folder, "2", files={})
+                report = compare(self.old, self.new)
+                self.assertTrue(report.needs_review)
+                self.assertEqual(
+                    [(c.kind, c.detail) for c in report.changes],
+                    [("file.removed", path)],
+                )
+
     def test_review_policy(self):
         build(
             self.folder,
