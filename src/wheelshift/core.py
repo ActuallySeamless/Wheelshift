@@ -10,6 +10,8 @@ from email.parser import BytesHeaderParser
 from pathlib import Path
 from zipfile import ZipFile
 
+from packaging.requirements import InvalidRequirement, Requirement
+
 from .analysis import conflicts, symbols
 
 
@@ -130,6 +132,17 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
         )
 
 
+def _requirements(lines: set[str]) -> dict[Requirement | str, str]:
+    """Match equivalent requirement spellings while retaining original text."""
+    result: dict[Requirement | str, str] = {}
+    for line in sorted(lines):
+        try:
+            result[Requirement(line)] = line
+        except InvalidRequirement:
+            result[line] = line
+    return result
+
+
 def compare(
     before: str | Path,
     after: str | Path,
@@ -166,9 +179,13 @@ def compare(
                 f"{old.python or 'unspecified'} -> {new.python or 'unspecified'}",
             )
         )
-    for dep in sorted(old.dependencies - new.dependencies):
+    previous, candidate = (
+        _requirements(old.dependencies),
+        _requirements(new.dependencies),
+    )
+    for dep in sorted(previous[key] for key in previous.keys() - candidate.keys()):
         changes.append(Change("review", "dependency.removed", dep))
-    for dep in sorted(new.dependencies - old.dependencies):
+    for dep in sorted(candidate[key] for key in candidate.keys() - previous.keys()):
         changes.append(Change("review", "dependency.added", dep))
     for cmd in sorted(old.commands.keys() | new.commands.keys()):
         if cmd not in new.commands:

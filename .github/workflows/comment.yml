@@ -1,0 +1,33 @@
+name: Link wheel report
+on:
+  workflow_run:
+    workflows: ["Wheel review"]
+    types: [completed]
+permissions:
+  pull-requests: write
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      # Only use GitHub's run metadata. Never check out or execute PR code here.
+      - name: Update the report link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -eu
+          repo="repos/$GITHUB_REPOSITORY"
+          current=$(gh api "$repo/pulls/$PR" --jq .head.sha)
+          if [ "$current" != "$SHA" ]; then exit 0; fi
+          marker='<!-- wheelshift-report -->'
+          body="$marker
+          **Wheelshift** · [Review the comparison and download the HTML report]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) for \`${SHA:0:7}\`."
+          id=$(gh api --paginate "$repo/issues/$PR/comments" --jq '.[] | select(.user.login=="github-actions[bot]" and (.body | startswith("<!-- wheelshift-report -->"))) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --silent -X PATCH "$repo/issues/comments/$id" -f body="$body"
+          else
+            gh api --silent -X POST "$repo/issues/$PR/comments" -f body="$body"
+          fi

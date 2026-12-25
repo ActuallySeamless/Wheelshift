@@ -1,15 +1,30 @@
 # Wheelshift
 
-Compare two Python wheels before shipping a release. Catch missing package data, changed Python requirements, and disappearing CLI commands even when the source tree looks fine.
+Compare two PyPI releases or local wheels without installing either package. Find missing files, changed Python requirements and removed commands before upgrading.
 
 Python 3.10+ · MIT · [Documentation](https://actuallyseamless.github.io/Wheelshift/) · [Interactive example](https://actuallyseamless.github.io/Wheelshift/example.html) · [Roadmap](https://github.com/ActuallySeamless/Wheelshift/blob/main/ROADMAP.md)
 
 ```sh
-python -m pip install wheelshift
-wheelshift previous.whl candidate.whl --api --pin rich==12 --html report.html
+python -m pip install --upgrade wheelshift
+wheelshift compare requests 2.31.0 2.32.3 --api --advice --html report.html
 ```
 
 Open the standalone report to filter by severity or search for a particular package, symbol or file.
+
+## Compare published wheels
+
+| Goal | Command |
+| --- | --- |
+| Compare with the latest release | `wheelshift compare requests 2.31.0` |
+| Review a local build against PyPI | `wheelshift compare orchard latest dist/orchard-2.0-py3-none-any.whl` |
+| Show compressed wheel size over time | `wheelshift history requests --limit 8 --json` |
+| Keep both files local | `wheelshift old.whl new.whl --api --pin rich==12` |
+
+Replace the example project and paths with your own. Remote mode sends the package name and requested versions to public PyPI. Local wheels stay on your computer. Both modes support `--json`, `--html` and `--fail-on-review` for comparisons. Use `--advice` for suggested checks in terminal output.
+
+Wheelshift looks for a shared wheel tag supported by the running interpreter, checks the file size and SHA-256 against PyPI metadata and removes temporary downloads. The limit is 100 MiB per wheel. No source builds are attempted. Explicit versions may inspect a withdrawn file with a warning. History skips prereleases and withdrawn files, tracks one tag and reports compressed downloads, while the comparison reports uncompressed payload changes.
+
+Python callers can use `from wheelshift import compare_pypi, history`, then `compare_pypi("requests", "2.31.0", "2.32.3", api=True)` or `history("requests", limit=5)`.
 
 ## Try it locally
 
@@ -57,7 +72,7 @@ Review items include removed files, removed or retargeted console commands, and 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.2.0
+- uses: ActuallySeamless/Wheelshift@v0.3.0
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
@@ -83,7 +98,7 @@ JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of 
 ## Scope
 
 - File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
-- Requirement strings are compared as written. Equivalent formatting changes can trigger review. A changed constraint appears as a removal and an addition.
+- Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
 - Only console scripts, Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
 - Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
 - `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).

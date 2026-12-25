@@ -69,6 +69,11 @@ class AnalysisTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(path, path, pins=["lib>=2"])
 
+    def test_equivalent_requirements(self):
+        old = build(self.folder, "1", dependencies=("requests (<3,>=2)",))
+        new = build(self.folder, "2", dependencies=("requests>=2,<3",))
+        self.assertFalse(compare(old, new).needs_review)
+
     def test_html_escape(self):
         old = build(self.folder, "1")
         new = build(self.folder, "2", files={"<script>evil()": "test"})
