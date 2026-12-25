@@ -1,6 +1,7 @@
 import io
+import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -63,6 +64,36 @@ class AnalysisTests(unittest.TestCase):
             compare(path, path, pins=["my_lib==4"]).changes[0].kind,
             "dependency.conflict",
         )
+
+    def test_equivalent_pins(self):
+        path = build(self.folder, "1", dependencies=("My-Lib>=2",))
+        args = [
+            str(path),
+            str(path),
+            "--json",
+            "--pin",
+            "my_lib==2",
+            "--pin",
+            "MY.Lib==2.0",
+        ]
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main(args), 0)
+        self.assertEqual(json.loads(output.getvalue())["changes"], [])
+
+    def test_conflicting_pins(self):
+        path = build(self.folder, "1", dependencies=("My-Lib>=2",))
+        pins = ["my_lib==2.1", "MY.Lib==3.5"]
+        with self.assertRaises(ValueError):
+            compare(path, path, pins=pins)
+        args = [str(path), str(path), "--json", "--pin", pins[1], "--pin", pins[0]]
+        with (
+            redirect_stdout(io.StringIO()) as output,
+            redirect_stderr(io.StringIO()) as error,
+        ):
+            self.assertEqual(main(args), 2)
+        self.assertEqual(output.getvalue(), "")
+        for detail in ("my-lib", "2.1", "3.5"):
+            self.assertIn(detail, error.getvalue())
 
     def test_bad_pin(self):
         path = build(self.folder, "1")
