@@ -37,16 +37,55 @@ def _fetch(url: str, limit: int) -> bytes:
     return data
 
 
+def _invalid_response(detail: str) -> ValueError:
+    return ValueError(f"invalid PyPI response: {detail}")
+
+
+def _release_files(files: object, field: str) -> list[dict]:
+    if not isinstance(files, list):
+        raise _invalid_response(f"{field} must be an array")
+    for position, item in enumerate(files):
+        path = f"{field}[{position}]"
+        if not isinstance(item, dict):
+            raise _invalid_response(f"{path} must be an object")
+        for key in ("filename", "packagetype"):
+            if not isinstance(item.get(key), str) or not item[key]:
+                raise _invalid_response(f"{path}.{key} must be text")
+        if item["packagetype"] != "bdist_wheel":
+            continue
+        if not isinstance(item.get("url"), str) or not item["url"]:
+            raise _invalid_response(f"{path}.url must be text")
+        if type(item.get("size")) is not int:
+            raise _invalid_response(f"{path}.size must be an integer")
+        digests = item.get("digests")
+        if (
+            not isinstance(digests, dict)
+            or not isinstance(digests.get("sha256"), str)
+            or not digests["sha256"]
+        ):
+            raise _invalid_response(f"{path}.digests.sha256 is required")
+    return files
+
+
 def _index(project: str, version: str = "latest") -> dict:
     name = canonicalize_name(project, validate=True)
     suffix = "" if version == "latest" else "/" + quote(str(Version(version)), safe="")
     data = json.loads(
         _fetch(f"https://pypi.org/pypi/{name}{suffix}/json", 32 * 1024 * 1024)
     )
-    if canonicalize_name(data["info"]["name"]) != name:
+    if not isinstance(data, dict):
+        raise _invalid_response("expected an object")
+    info = data.get("info")
+    if not isinstance(info, dict):
+        raise _invalid_response("info must be an object")
+    for key in ("name", "version"):
+        if not isinstance(info.get(key), str) or not info[key]:
+            raise _invalid_response(f"info.{key} must be text")
+    if canonicalize_name(info["name"]) != name:
         raise ValueError("unexpected PyPI project")
-    if version != "latest" and Version(data["info"]["version"]) != Version(version):
+    if version != "latest" and Version(info["version"]) != Version(version):
         raise ValueError("unexpected PyPI release")
+    _release_files(data.get("urls"), "urls")
     data["explicit_version"] = version != "latest"
     return data
 
@@ -151,14 +190,19 @@ def history(project: str, limit: int = 10) -> list[dict]:
     if not 1 <= limit <= 50:
         raise ValueError("limit must be between 1 and 50")
     index = _index(project)
+    by_version = index.get("releases")
+    if not isinstance(by_version, dict):
+        raise _invalid_response("releases must be an object")
     releases = []
-    for label, files in index["releases"].items():
+    for label, files in by_version.items():
         try:
             version = Version(label)
         except InvalidVersion:
             continue
-        if not version.is_prerelease and files:
-            releases.append((version, label, files))
+        if not version.is_prerelease:
+            records = _release_files(files, f"releases[{label!r}]")
+            if records:
+                releases.append((version, label, records))
     supported = list(sys_tags())
     chosen = None
     rows = []
