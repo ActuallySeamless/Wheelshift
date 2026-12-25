@@ -1,0 +1,34 @@
+name: Wheelshift release review
+description: Compare two Python wheel files and write a GitHub Actions job summary.
+branding:
+  icon: package
+  color: blue
+inputs:
+  before:
+    description: Previous wheel path or glob matching one file
+    required: true
+  after:
+    description: Candidate wheel path or glob matching one file
+    required: true
+  fail-on-review:
+    description: Fail the job when review items exist
+    default: 'false'
+  api:
+    description: Inspect Python definitions
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WHEELSHIFT_BEFORE: ${{ inputs.before }}
+        WHEELSHIFT_AFTER: ${{ inputs.after }}
+        WHEELSHIFT_FAIL: ${{ inputs.fail-on-review }}
+        WHEELSHIFT_API: ${{ inputs.api }}
+      run: |
+        root="$(mktemp -d)"
+        python -m venv "$root/env"
+        py="$root/env/bin/python"
+        if [ ! -f "$py" ]; then py="$root/env/Scripts/python.exe"; fi
+        "$py" -m pip install --quiet "$GITHUB_ACTION_PATH"
+        "$py" -I "$GITHUB_ACTION_PATH/.github/summary.py"

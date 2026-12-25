@@ -1,0 +1,96 @@
+import io
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from examples.demo import build
+from wheelshift import compare
+from wheelshift.__main__ import main
+from wheelshift.report import html_report
+
+
+class AnalysisTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+    def inspect(self, old, new):
+        a = build(self.folder, "1", files={"app.py": old})
+        b = build(self.folder, "2", files={"app.py": new})
+        return [c for c in compare(a, b, api=True).changes if c.kind.startswith("api.")]
+
+    def test_removed_method(self):
+        changes = self.inspect("class Box:\n def pop(self): pass", "class Box: pass")
+        self.assertEqual(changes[0].detail, "app.py:Box.pop")
+
+    def test_argument(self):
+        self.assertEqual(
+            self.inspect("def run(): pass", "def run(x): pass")[0].kind, "api.changed"
+        )
+
+    def test_async(self):
+        self.assertTrue(self.inspect("def run(): pass", "async def run(): pass"))
+
+    def test_private(self):
+        self.assertFalse(self.inspect("def _run(): pass", ""))
+
+    def test_body_ignored(self):
+        self.assertFalse(self.inspect("def run(): return 1", "def run(): return 2"))
+
+    def test_syntax(self):
+        self.assertEqual(
+            [c.kind for c in self.inspect("def run(): pass", "def ?")], ["api.skipped"]
+        )
+
+    def test_no_execution(self):
+        self.assertFalse(self.inspect("raise Exception()", ""))
+
+    def test_constructor(self):
+        self.assertTrue(
+            self.inspect("class A:\n def __init__(self): pass", "class A: pass")
+        )
+
+    def test_pins(self):
+        path = build(
+            self.folder, "1", dependencies=("My-Lib>=2,<4", "other>=7; extra == 'dev'")
+        )
+        self.assertFalse(
+            compare(path, path, pins=["my_lib==3", "other==1"]).needs_review
+        )
+        self.assertEqual(
+            compare(path, path, pins=["my_lib==4"]).changes[0].kind,
+            "dependency.conflict",
+        )
+
+    def test_bad_pin(self):
+        path = build(self.folder, "1")
+        with self.assertRaises(ValueError):
+            compare(path, path, pins=["lib>=2"])
+
+    def test_html_escape(self):
+        old = build(self.folder, "1")
+        new = build(self.folder, "2", files={"<script>evil()": "test"})
+        output = html_report(compare(old, new))
+        self.assertIn("&lt;script&gt;evil()", output)
+        self.assertNotIn("<script>evil()", output)
+
+    def test_html_cli(self):
+        old = build(self.folder, "1")
+        new = build(self.folder, "2", dependencies=("rich>=13",))
+        output = self.folder / "report.html"
+        with redirect_stdout(io.StringIO()):
+            code = main(
+                [
+                    str(old),
+                    str(new),
+                    "--pin",
+                    "rich==12",
+                    "--html",
+                    str(output),
+                    "--fail-on-review",
+                ]
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("dependency.conflict", output.read_text(encoding="utf-8"))

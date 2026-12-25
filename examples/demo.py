@@ -63,5 +63,5 @@ if __name__ == "__main__":
         "1.1",
         python=">=3.11",
         dependencies=("rich>=13",),
-        files={"orchard/__init__.py": "def main(): print('pear')\n"},
+        files={"orchard/__init__.py": "def main(fruit): print(fruit)\n"},
     )

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import configparser
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from email.parser import BytesHeaderParser
 from pathlib import Path
 from zipfile import ZipFile
+
+from .analysis import conflicts, symbols
 
 
 @dataclass(frozen=True)
@@ -38,6 +41,8 @@ class _Wheel:
     dependencies: set[str]
     commands: dict[str, str]
     files: dict[str, tuple[int, int]]
+    api: dict[str, str]
+    skipped: set[str]
 
     @property
     def size(self) -> int:
@@ -66,7 +71,7 @@ def _commands(data: bytes) -> dict[str, str]:
     )
 
 
-def _read(path: str | Path) -> _Wheel:
+def _read(path: str | Path, inspect_api: bool) -> _Wheel:
     with ZipFile(path) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -92,6 +97,9 @@ def _read(path: str | Path) -> _Wheel:
         commands = _commands(_metadata(archive, entry)) if entry in names else {}
         data_prefix = root.removesuffix(".dist-info") + ".data/"
         files = {}
+        api = {}
+        skipped = set()
+        remaining = 32 * 1024 * 1024
         for info in archive.infolist():
             member = info.filename
             if info.is_dir() or member.startswith(root + "/"):
@@ -101,6 +109,15 @@ def _read(path: str | Path) -> _Wheel:
             if member in files:
                 raise ValueError(f"ambiguous member: {member}")
             files[member] = (info.file_size, info.CRC)
+            if inspect_api and member.endswith(".py"):
+                if info.file_size > remaining:
+                    skipped.add(member)
+                    continue
+                remaining -= info.file_size
+                try:
+                    api[member] = symbols(archive, info.filename)
+                except (SyntaxError, ValueError, RecursionError):
+                    skipped.add(member)
         return _Wheel(
             name,
             version,
@@ -108,15 +125,39 @@ def _read(path: str | Path) -> _Wheel:
             {str(d).strip() for d in headers.get_all("Requires-Dist", [])},
             commands,
             files,
+            {key: value for module in api.values() for key, value in module.items()},
+            skipped,
         )
 
 
-def compare(before: str | Path, after: str | Path) -> Report:
+def compare(
+    before: str | Path,
+    after: str | Path,
+    *,
+    api: bool = False,
+    pins: Iterable[str] = (),
+) -> Report:
     """Compare two wheel paths in release order, without installing either."""
-    old, new = _read(before), _read(after)
+    old, new = _read(before, api), _read(after, api)
     if old.name != new.name:
         raise ValueError(f"different projects: {old.name} and {new.name}")
     changes = []
+    for problem in conflicts(new.dependencies, pins):
+        changes.append(Change("review", "dependency.conflict", problem))
+    skipped = old.skipped | new.skipped
+    for module in sorted(skipped):
+        changes.append(Change("review", "api.skipped", module))
+    for key in sorted(old.api):
+        if key.rsplit(":", 1)[0] in skipped:
+            continue
+        if key not in new.api:
+            changes.append(Change("review", "api.removed", key))
+        elif old.api[key] != new.api[key]:
+            changes.append(
+                Change(
+                    "review", "api.changed", f"{key} {old.api[key]} -> {new.api[key]}"
+                )
+            )
     if old.python != new.python:
         changes.append(
             Change(

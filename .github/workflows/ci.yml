@@ -17,11 +17,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install build ruff
+      - run: python -m pip install build ruff "packaging>=24"
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m build
-      - run: python -m pip install --no-index --find-links=dist wheelshift
+      - run: python -m pip install --no-index --no-deps --find-links=dist wheelshift
       - run: python -m unittest discover -s tests -v
       - run: python examples/demo.py
       - run: wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --json
+      - uses: ./
+        if: runner.os == 'Linux'
+        with:
+          before: examples/orchard-1.0-*.whl
+          after: examples/orchard-1.1-*.whl

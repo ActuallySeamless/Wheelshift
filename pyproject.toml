@@ -4,14 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wheelshift"
-version = "0.1.0"
+version = "0.2.0"
 description = "Review changes between Python wheels before publishing a release."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["packaging>=24"]
 keywords = ["wheel", "packaging", "diff", "ci"]
+
+[project.urls]
+Documentation = "https://actuallyseamless.github.io/Wheelshift/"
+Repository = "https://github.com/ActuallySeamless/Wheelshift"
+Issues = "https://github.com/ActuallySeamless/Wheelshift/issues"
 
 [project.scripts]
 wheelshift = "wheelshift.__main__:main"
