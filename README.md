@@ -1,5 +1,10 @@
 # Wheelshift
 
+[![PyPI](https://img.shields.io/pypi/v/wheelshift)](https://pypi.org/project/wheelshift/)
+[![Checks](https://github.com/ActuallySeamless/Wheelshift/actions/workflows/ci.yml/badge.svg)](https://github.com/ActuallySeamless/Wheelshift/actions/workflows/ci.yml)
+
+**[Compare in your browser](https://actuallyseamless.github.io/Wheelshift/#try)** · [CLI guide](https://actuallyseamless.github.io/Wheelshift/#start) · [First contribution](https://github.com/ActuallySeamless/Wheelshift/labels/good%20first%20issue)
+
 Compare two PyPI releases or local wheels without installing either package. Find missing files, changed Python requirements and removed commands before upgrading.
 
 Python 3.10+ · MIT · [Documentation](https://actuallyseamless.github.io/Wheelshift/) · [Interactive example](https://actuallyseamless.github.io/Wheelshift/example.html) · [Roadmap](https://github.com/ActuallySeamless/Wheelshift/blob/main/ROADMAP.md)
@@ -10,6 +15,8 @@ wheelshift compare requests 2.31.0 2.32.3 --api --advice --html report.html
 ```
 
 Open the standalone report to filter by severity or search for a particular package, symbol or file.
+
+For example, Requests 2.31.0 → 2.32.3 changes the declared Python minimum from 3.7 to 3.8. Wheelshift reports the change without importing Requests. The browser provides a quick file and metadata comparison. Use the CLI for signature checks, normalized requirements and command changes.
 
 ## Compare published wheels
 

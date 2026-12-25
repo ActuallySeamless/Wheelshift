@@ -1,5 +1,11 @@
 # Wheelshift roadmap
 
+## Shipped in 0.3.0
+
+- Compare releases from PyPI or a local candidate against the published baseline.
+- Track compressed size by wheel tag and print suggested migration checks.
+- Compare local or public universal wheels in the [browser](https://actuallyseamless.github.io/Wheelshift/#try).
+
 ## Shipped in 0.2.0
 
 - Report potentially breaking Python definition changes and check direct dependency pins.

@@ -1,0 +1,13 @@
+#compare{padding:26px;background:#eef5f2;border:1px solid #ccdfd7;border-radius:16px}
+fieldset{padding:0;border:none;margin:0;min-width:0}
+#source{display:flex;gap:24px;margin-bottom:20px}
+#compare label{font-size:15px;font-weight:600}
+#compare input:not([type=radio]),#search{display:block;margin-top:6px;padding:11px;border:1px solid #98b5ad;border-radius:6px;font:16px system-ui;box-sizing:border-box;width:100%;min-width:0;background:white}
+#compare fieldset:not([hidden]){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+button{color:white;background:#076b56;border:0;border-radius:7px;cursor:pointer;font:600 16px system-ui;padding:12px 20px}
+button:disabled{opacity:.6;cursor:wait}
+#status{font-weight:650;overflow-wrap:anywhere}#count{font-size:14px}
+table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}
+th,td{padding:12px 6px;overflow-wrap:anywhere;border-bottom:1px solid #d2dbdf}
+td{font:15px/1.5 monospace}td:first-child{color:#006950}th:first-child{width:32%}
+@media(max-width:650px){#compare fieldset:not([hidden]){grid-auto-flow:row}#compare{padding:16px}}
