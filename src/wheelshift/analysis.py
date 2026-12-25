@@ -23,7 +23,13 @@ def conflicts(dependencies: set[str], pins: Iterable[str]) -> list[str]:
             or specs[0].operator != "=="
         ):
             raise ValueError(f"expected a single name==version pin: {pin}")
-        versions[canonicalize_name(req.name)] = Version(specs[0].version)
+        name = canonicalize_name(req.name)
+        version = Version(specs[0].version)
+        if name in versions and versions[name] != version:
+            raise ValueError(
+                f"conflicting pins for {name}: {versions[name]} and {version}"
+            )
+        versions[name] = version
     if not versions:
         return []
     problems = []
