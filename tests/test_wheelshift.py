@@ -1,6 +1,7 @@
 import io
 import json
 import unittest
+import warnings
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -114,3 +115,40 @@ class WheelTests(unittest.TestCase):
     def test_terminal_escape(self):
         build(self.folder, "2", files={"a\x1b[31m.py": ""})
         self.assertNotIn("\x1b", self.run_cli()[1])
+
+    def test_duplicate_zip_member(self):
+        with ZipFile(self.new, "w") as archive:
+            archive.writestr(
+                "orchard-2.dist-info/METADATA",
+                "Metadata-Version: 2.1\nName: orchard\nVersion: 2\n",
+            )
+            archive.writestr("lib.py", "one")
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)
+                archive.writestr("lib.py", "two")
+        with self.assertRaisesRegex(ValueError, "duplicate archive member"):
+            compare(self.old, self.new)
+        code, out, err = self.run_cli("--json")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("wheelshift: duplicate archive member", err)
+
+    def test_ambiguous_normalized_data_path(self):
+        for members in (
+            ("orchard-2.data/data/a", ".data/data/a"),
+            (".data/data/a", "orchard-2.data/data/a"),
+        ):
+            with self.subTest(members=members):
+                with ZipFile(self.new, "w") as archive:
+                    archive.writestr(
+                        "orchard-2.dist-info/METADATA",
+                        "Metadata-Version: 2.1\nName: orchard\nVersion: 2\n",
+                    )
+                    archive.writestr(members[0], "one")
+                    archive.writestr(members[1], "two")
+                with self.assertRaisesRegex(
+                    ValueError, r"ambiguous member: \.data/data/a"
+                ):
+                    compare(self.old, self.new)
+                code, out, err = self.run_cli("--json")
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("wheelshift: ambiguous member: .data/data/a", err)
