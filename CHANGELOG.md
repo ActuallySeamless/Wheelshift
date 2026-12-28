@@ -1,8 +1,13 @@
 # Release notes
 
-## Unreleased
+## 0.3.1
 
 - [#14](https://github.com/ActuallySeamless/Wheelshift/issues/14) Reject conflicting `--pin` values for the same normalized name. Equivalent pins such as `my_lib==2` and `My-Lib==2.0` still work. Conflicts now exit with status 2 and report both versions on stderr without emitting a JSON report.
+- [#13](https://github.com/ActuallySeamless/Wheelshift/issues/13) Identify malformed PyPI metadata fields before downloading wheels. Invalid release collections now produce a clear input error in size history.
+- [#11](https://github.com/ActuallySeamless/Wheelshift/issues/11) Test duplicate archive members and ambiguous paths in either order.
+- [#2](https://github.com/ActuallySeamless/Wheelshift/issues/2) Cover version-only changes and missing scripts, purelib files and platform extensions.
+
+Thanks to [k48561276-a11y](https://github.com/ActuallySeamless/Wheelshift/pull/26), [DankOMaster](https://github.com/ActuallySeamless/Wheelshift/pull/28), [Anshieee](https://github.com/ActuallySeamless/Wheelshift/pull/29) and [piyushkumarr16](https://github.com/ActuallySeamless/Wheelshift/pull/30) for these contributions.
 
 ## 0.3.0
 

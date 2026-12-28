@@ -79,7 +79,7 @@ Review items include removed files, removed or retargeted console commands, and 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.3.0
+- uses: ActuallySeamless/Wheelshift@v0.3.1
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl

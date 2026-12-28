@@ -22,7 +22,7 @@ article{min-width:0}header a{display:inline-block;background:#076b56;color:white
 <body>
 <nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
 <main>
-<header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.3.0</small>
+<header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.3.1</small>
 <h1>What changed in your wheel?</h1>
 <p>Find missing files, changed function signatures and dependency conflicts before you publish. Compare two builds without installing either one.</p>
 <a href="#try">Compare wheels →</a></article>
@@ -72,7 +72,7 @@ wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
 wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --api --pin rich==12</pre></section>
 <section id="ci"><h2>Review a pull request</h2>
 <p>Build the base and candidate wheels into separate directories. Add this step to an Ubuntu job with Python 3.10+ available. Each glob must match one wheel.</p>
-<pre>- uses: ActuallySeamless/Wheelshift@v0.3.0
+<pre>- uses: ActuallySeamless/Wheelshift@v0.3.1
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
