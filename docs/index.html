@@ -66,6 +66,10 @@ wheelshift history requests --limit 5</pre>
 <p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths.</p>
 <pre>python -m pip install wheelshift
 wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
+<h3>Why payload and download deltas differ</h3>
+<p>A comparison reports the uncompressed payload: the files that get installed, excluding the <code>.dist-info</code> metadata directory. History reports the compressed archive a user downloads, metadata included. The two numbers measure different things, so they can move in opposite directions.</p>
+<p>Take two small local archives. The old one has <code>orchard/__init__.py</code> at 27 bytes, an empty <code>orchard/py.typed</code> marker, and a long repeated summary in its metadata. The new one has <code>orchard/__init__.py</code> at 30 bytes, no <code>py.typed</code>, and a one line summary. The payload delta is +3 bytes, because 30 minus 27 is 3 and the empty marker adds nothing either way. The metadata shrank by 1,195 uncompressed bytes, but ZIP compression had already squeezed the repeated summary down, so the archive on disk only fell from 764 to 640 bytes, a download delta of -124 bytes. A metadata change can shrink the download a lot while the payload grows a little, and compression decides how much of that metadata change ever reaches the download size.</p>
+<p>The empty <code>py.typed</code> file still matters. Removing it changes no byte count, but it tells type checkers the package no longer ships inline types, so Wheelshift reports <code>file.removed</code> for review. Size alone would miss it.</p>
 <p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout.</p>
 <p>To reproduce the example, clone the <a href="https://github.com/ActuallySeamless/Wheelshift">repository</a> and run these commands in the checkout.</p>
 <pre>python examples/demo.py
