@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- [#14](https://github.com/ActuallySeamless/Wheelshift/issues/14) Reject conflicting `--pin` values for the same normalized name. Equivalent pins such as `my_lib==2` and `My-Lib==2.0` still work. Conflicts now exit with status 2 and report both versions on stderr without emitting a JSON report.
+
 ## 0.3.0
 
 - Compare two public releases with `wheelshift compare requests 2.31.0 2.32.3`. Omit the second version for latest or supply a local candidate wheel.
