@@ -1,12 +1,15 @@
 import hashlib
+import io
 import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from examples.demo import build
 from wheelshift import compare_pypi, history
+from wheelshift.__main__ import main
 from wheelshift.pypi import _download, _index, _select
 
 
@@ -79,6 +82,47 @@ class PyPITests(unittest.TestCase):
         self.releases["1"][0]["digests"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             compare_pypi("orchard", "1")
+
+    def test_compare_reports_malformed_index_without_downloading(self):
+        cases = [
+            ({"urls": None}, "urls"),
+            ({"urls": [None]}, "urls[0]"),
+            ({"urls": [{**self.releases["1"][0], "digests": {}}]}, "digests.sha256"),
+            ({"info": None}, "info"),
+        ]
+        for overrides, field in cases:
+            with self.subTest(field=field):
+                payload = {
+                    "info": {"name": "orchard", "version": "1"},
+                    "urls": self.releases["1"],
+                    **overrides,
+                }
+                self.fetcher.reset_mock()
+                self.fetcher.side_effect = None
+                self.fetcher.return_value = json.dumps(payload).encode()
+                out, err = io.StringIO(), io.StringIO()
+                with redirect_stdout(out), redirect_stderr(err):
+                    self.assertEqual(main(["compare", "orchard", "1"]), 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertIn("invalid PyPI response", err.getvalue())
+                self.assertIn(field, err.getvalue())
+                self.assertEqual(self.fetcher.call_count, 1)
+
+    def test_history_reports_malformed_release_collection(self):
+        self.fetcher.side_effect = None
+        self.fetcher.return_value = json.dumps(
+            {
+                "info": {"name": "orchard", "version": "1"},
+                "urls": self.releases["1"],
+                "releases": {"1": [None]},
+            }
+        ).encode()
+        err = io.StringIO()
+        with redirect_stderr(err), self.assertRaises(SystemExit) as exit_:
+            main(["history", "orchard"])
+        self.assertEqual(exit_.exception.code, 2)
+        self.assertIn("invalid PyPI response", err.getvalue())
+        self.assertIn("releases", err.getvalue())
 
     def test_bad_url(self):
         with self.assertRaises(ValueError):
