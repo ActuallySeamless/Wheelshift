@@ -5,14 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import warnings
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-from packaging.tags import sys_tags
+from packaging.tags import Tag, sys_tags
 from packaging.utils import canonicalize_name, parse_wheel_filename
 from packaging.version import InvalidVersion, Version
 
@@ -109,11 +109,11 @@ def _candidates(index: dict) -> dict:
     return {tag: value[1] for tag, value in candidates.items()}
 
 
-def _select(*indexes: dict) -> list[dict]:
+def _select(*indexes: dict) -> tuple[Tag, list[dict]]:
     groups = [_candidates(index) for index in indexes]
     for tag in sys_tags():
         if all(tag in group for group in groups):
-            return [group[tag] for group in groups]
+            return tag, [group[tag] for group in groups]
     raise ValueError("no common wheel tag for this interpreter. Try two local wheels")
 
 
@@ -145,6 +145,7 @@ def compare_pypi(
     *,
     api: bool = False,
     pins: Iterable[str] = (),
+    on_selection: Callable[[str, str, str], None] | None = None,
 ) -> Report:
     """Compare two PyPI versions, optionally using a local candidate .whl path."""
     baseline = _index(project, before)
@@ -166,10 +167,14 @@ def compare_pypi(
                     "local candidate has no common supported wheel tag with baseline"
                 )
             first = available[matched]
+            filename = candidate.name
         else:
             target = _index(project, after)
-            first, second = _select(baseline, target)
+            matched, (first, second) = _select(baseline, target)
+            filename = second["filename"]
             candidate = _download(second, folder / "after.whl")
+        if on_selection is not None:
+            on_selection(first["filename"], filename, str(matched))
         previous = _download(first, folder / "before.whl")
         report = compare(previous, candidate, api=api, pins=pins)
         if report.project != canonicalize_name(project) or Version(

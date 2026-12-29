@@ -61,6 +61,45 @@ class PyPITests(unittest.TestCase):
         local = self.folder / self.releases["1"][0]["filename"]
         self.assertEqual(compare_pypi("orchard", "latest", str(local)).before, "2")
 
+    def test_verbose_reports_selected_build_and_tag_on_stderr(self):
+        extra = dict(self.releases["2"][0], filename="orchard-2-4-py2.py3-none-any.whl")
+        self.releases["2"].append(extra)
+        args = ["compare", "orchard", "1", "2", "--json"]
+        normal, quiet = io.StringIO(), io.StringIO()
+        with redirect_stdout(normal), redirect_stderr(quiet):
+            self.assertEqual(main(args), 0)
+        self.assertEqual(quiet.getvalue(), "")
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main([*args, "--verbose"]), 0)
+        self.assertEqual(out.getvalue(), normal.getvalue())
+        self.assertEqual(json.loads(out.getvalue())["after"], "2")
+        self.assertIn("orchard-1-py3-none-any.whl", err.getvalue())
+        self.assertIn(extra["filename"], err.getvalue())
+        self.assertIn("tag: py3-none-any", err.getvalue())
+        self.assertNotIn("orchard-2-py3-none-any.whl", err.getvalue())
+
+    def test_verbose_with_local_candidate_omits_directories(self):
+        local = self.folder / self.releases["2"][0]["filename"]
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            self.assertEqual(
+                main(["compare", "orchard", "1", str(local), "--verbose"]), 0
+            )
+        self.assertIn(local.name, err.getvalue())
+        self.assertNotIn(str(self.folder), err.getvalue())
+        self.assertIn("tag: py3-none-any", err.getvalue())
+
+    def test_verbose_local_comparison_stays_offline(self):
+        paths = [str(self.folder / self.releases[v][0]["filename"]) for v in ("1", "2")]
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main([*paths, "--verbose", "--json"]), 0)
+        self.fetcher.assert_not_called()
+        self.assertEqual(json.loads(out.getvalue())["before"], "1")
+        self.assertIn("orchard-2-py3-none-any.whl", err.getvalue())
+        self.assertNotIn(str(self.folder), err.getvalue())
+
     def test_history(self):
         self.assertEqual([r["version"] for r in history("orchard")], ["1", "2"])
         self.assertEqual(history("orchard", 1)[0]["version"], "2")
