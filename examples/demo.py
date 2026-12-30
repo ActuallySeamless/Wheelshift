@@ -16,6 +16,7 @@ def build(
     python: str = ">=3.10",
     dependencies: tuple[str, ...] = (),
     commands: str = "",
+    gui_commands: str = "",
     files: dict[str, str] | None = None,
 ) -> Path:
     stem = f"{name}-{version}"
@@ -28,8 +29,13 @@ def build(
         f"{root}/WHEEL": "Wheel-Version: 1.0\nGenerator: demo\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
         **(files or {}),
     }
+    sections = []
     if commands:
-        members[f"{root}/entry_points.txt"] = "[console_scripts]\n" + commands
+        sections.append("[console_scripts]\n" + commands)
+    if gui_commands:
+        sections.append("[gui_scripts]\n" + gui_commands)
+    if sections:
+        members[f"{root}/entry_points.txt"] = "\n\n".join(sections) + "\n"
     record = io.StringIO()
     writer = csv.writer(record)
     with ZipFile(path, "w") as wheel:

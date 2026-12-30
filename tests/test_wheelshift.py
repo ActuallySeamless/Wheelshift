@@ -93,6 +93,33 @@ class WheelTests(unittest.TestCase):
             ["command.removed", "command.changed", "command.added"],
         )
 
+    def test_gui_commands_tracked_separately(self):
+        build(
+            self.folder,
+            "1",
+            commands="orchard = cli:main\nSame = cli:one",
+            gui_commands="Orchard = gui:old\norchard = gui:main\nSame = gui:one",
+        )
+        build(
+            self.folder,
+            "2",
+            commands="orchard = cli:main\nSame = cli:two",
+            gui_commands="orchard = gui:new\nSame = gui:one\nViewer = gui:view",
+        )
+        report = compare(self.old, self.new)
+        self.assertEqual(
+            [(c.severity, c.kind, c.detail) for c in report.changes],
+            [
+                ("review", "command.changed", "Same: cli:one -> cli:two"),
+                ("review", "gui_command.removed", "Orchard"),
+                ("info", "gui_command.added", "Viewer"),
+                ("review", "gui_command.changed", "orchard: gui:main -> gui:new"),
+            ],
+        )
+        code, out, err = self.run_cli("--advice")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("gui_command:", out)
+
     def test_different_projects(self):
         with self.assertRaisesRegex(ValueError, "different projects"):
             compare(self.old, build(self.folder, "3", name="another"))
