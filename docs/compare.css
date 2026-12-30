@@ -6,6 +6,12 @@ fieldset{padding:0;border:none;margin:0;min-width:0}
 #compare fieldset:not([hidden]){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
 button{color:white;background:#076b56;border:0;border-radius:7px;cursor:pointer;font:600 16px system-ui;padding:12px 20px}
 button:disabled{opacity:.6;cursor:wait}
+button:focus-visible{outline:2px solid #006950;outline-offset:2px}
+#pager{display:flex;align-items:center;gap:12px;margin-top:16px;padding:0}
+#pager[hidden]{display:none}
+#pager button{padding:8px 14px;font-size:14px}
+#pager button:disabled{cursor:default}
+#pageInfo{font-size:14px;color:#41546a}
 #status{font-weight:650;overflow-wrap:anywhere}#count{font-size:14px}
 table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}
 th,td{padding:12px 6px;overflow-wrap:anywhere;border-bottom:1px solid #d2dbdf}
