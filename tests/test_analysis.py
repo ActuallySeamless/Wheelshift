@@ -130,3 +130,17 @@ class AnalysisTests(unittest.TestCase):
             )
         self.assertEqual(code, 1)
         self.assertIn("dependency.conflict", output.read_text(encoding="utf-8"))
+
+    def test_html_report_reset_control_and_focus(self):
+        old = build(self.folder, "1")
+        new = build(self.folder, "2", dependencies=("rich>=13",))
+        output = html_report(compare(old, new))
+        self.assertIn(
+            '<button type="button" id="reset" aria-label="Reset search and severity filters">Reset filters</button>',
+            output,
+        )
+        self.assertIn(":focus-visible", output)
+        self.assertIn(
+            "reset.onclick=()=>{query.value='';level.value='';filter();query.focus();};",
+            output,
+        )
