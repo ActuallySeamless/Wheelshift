@@ -29,6 +29,17 @@ For example, Requests 2.31.0 → 2.32.3 changes the declared Python minimum from
 
 Replace the example project and paths with your own. Remote mode sends the package name and requested versions to public PyPI. Local wheels stay on your computer. Both modes support `--json`, `--html` and `--fail-on-review` for comparisons. Use `--advice` for suggested checks in terminal output.
 
+Use `wheelshift compare orchard 1 2 --verbose --json` to see which wheels
+were selected. Diagnostics go to stderr; stdout still contains only the
+JSON report. For example, with a synthetic `orchard` release:
+
+```text
+wheelshift: orchard-1-py3-none-any.whl -> orchard-2-py3-none-any.whl (tag: py3-none-any)
+```
+
+For two local wheels, `--verbose` shows just the input filenames. No PyPI
+lookup or compatibility selection is needed.
+
 Wheelshift looks for a shared wheel tag supported by the running interpreter, checks the file size and SHA-256 against PyPI metadata and removes temporary downloads. The limit is 100 MiB per wheel. No source builds are attempted. Explicit versions may inspect a withdrawn file with a warning. History skips prereleases and withdrawn files, tracks one tag and reports compressed downloads, while the comparison reports uncompressed payload changes.
 
 Python callers can use `from wheelshift import compare_pypi, history`, then `compare_pypi("requests", "2.31.0", "2.32.3", api=True)` or `history("requests", limit=5)`.

@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- [#25](https://github.com/ActuallySeamless/Wheelshift/issues/25) Show comparison filenames and the shared PyPI wheel tag on stderr with `--verbose`.
+
 ## 0.3.1
 
 - [#14](https://github.com/ActuallySeamless/Wheelshift/issues/14) Reject conflicting `--pin` values for the same normalized name. Equivalent pins such as `my_lib==2` and `My-Lib==2.0` still work. Conflicts now exit with status 2 and report both versions on stderr without emitting a JSON report.
