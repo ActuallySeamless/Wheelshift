@@ -146,3 +146,45 @@ class PyPITests(unittest.TestCase):
                 self.folder / "out",
             )
         self.fetcher.assert_not_called()
+
+    def test_history_cli_json_ordering_and_limit(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main(["history", "orchard", "--json"]), 0)
+        self.assertEqual(err.getvalue(), "")
+        rows = json.loads(out.getvalue())
+        self.assertEqual([row["version"] for row in rows], ["1", "2"])
+        self.assertEqual(
+            [row["filename"] for row in rows],
+            [self.releases["1"][0]["filename"], self.releases["2"][0]["filename"]],
+        )
+        self.assertEqual(
+            [row["bytes"] for row in rows],
+            [self.releases["1"][0]["size"], self.releases["2"][0]["size"]],
+        )
+        self.assertTrue(all(row["tag"] for row in rows))
+        self.assertEqual(self.fetcher.call_count, 1)
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main(["history", "orchard", "--limit", "1", "--json"]), 0)
+        self.assertEqual(err.getvalue(), "")
+        limited = json.loads(out.getvalue())
+        self.assertEqual([row["version"] for row in limited], ["2"])
+        self.assertEqual(self.fetcher.call_count, 2)
+
+    def test_history_cli_invalid_limits_skip_network(self):
+        for bad in ("0", "-1", "51", "abc"):
+            with self.subTest(limit=bad):
+                self.fetcher.reset_mock()
+                out, err = io.StringIO(), io.StringIO()
+                with (
+                    redirect_stdout(out),
+                    redirect_stderr(err),
+                    self.assertRaises(SystemExit) as exit_,
+                ):
+                    main(["history", "orchard", "--limit", bad, "--json"])
+                self.assertEqual(exit_.exception.code, 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertTrue(err.getvalue())
+                self.fetcher.assert_not_called()
