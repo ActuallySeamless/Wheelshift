@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from packaging.requirements import InvalidRequirement, Requirement
 
-from .analysis import conflicts, symbols
+from .analysis import conflicts, module_api
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,7 @@ class _Wheel:
     gui_commands: dict[str, str]
     files: dict[str, tuple[int, int]]
     api: dict[str, str]
+    exports: dict[str, set[str]]
     skipped: set[str]
 
     @property
@@ -105,6 +106,7 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
         data_prefix = root.removesuffix(".dist-info") + ".data/"
         files = {}
         api = {}
+        exports: dict[str, set[str]] = {}
         skipped = set()
         remaining = 32 * 1024 * 1024
         for info in archive.infolist():
@@ -122,9 +124,13 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
                     continue
                 remaining -= info.file_size
                 try:
-                    api[member] = symbols(archive, info.filename)
+                    module_symbols, module_exports = module_api(archive, info.filename)
                 except (SyntaxError, ValueError, RecursionError):
                     skipped.add(member)
+                else:
+                    api[member] = module_symbols
+                    if module_exports is not None:
+                        exports[member] = module_exports
         return _Wheel(
             name,
             version,
@@ -134,6 +140,7 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
             gui_commands,
             files,
             {key: value for module in api.values() for key, value in module.items()},
+            exports,
             skipped,
         )
 
@@ -166,10 +173,21 @@ def compare(
     skipped = old.skipped | new.skipped
     for module in sorted(skipped):
         changes.append(Change("review", "api.skipped", module))
-    for key in sorted(old.api):
+    removed_exports: set[str] = set()
+    for module, names in old.exports.items():
+        if module in skipped:
+            continue
+        new_names = new.exports.get(module)
+        for name in names:
+            key = f"{module}:{name}"
+            if (new_names is not None and name not in new_names) or (
+                new_names is None and key not in new.api
+            ):
+                removed_exports.add(key)
+    for key in sorted(old.api.keys() | removed_exports):
         if key.rsplit(":", 1)[0] in skipped:
             continue
-        if key not in new.api:
+        if key in removed_exports or key not in new.api:
             changes.append(Change("review", "api.removed", key))
         elif old.api[key] != new.api[key]:
             changes.append(

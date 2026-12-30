@@ -63,7 +63,47 @@ def _definitions(
             result[key] = f"{kind}({ast.unparse(node.args)})"
 
 
-def symbols(archive: ZipFile, path: str) -> dict[str, str]:
+def _literal_all(node: ast.expr) -> set[str] | None:
+    if not isinstance(node, (ast.List, ast.Tuple)):
+        return None
+    names: set[str] = set()
+    for element in node.elts:
+        if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
+            return None
+        names.add(element.value)
+    return names
+
+
+def _exports(body: list[ast.stmt]) -> set[str] | None:
+    exported: set[str] | None = None
+    for node in body:
+        if isinstance(node, ast.Assign):
+            if any(
+                isinstance(target, ast.Name) and target.id == "__all__"
+                for target in node.targets
+            ):
+                exported = _literal_all(node.value)
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "__all__"
+            and node.value is not None
+        ):
+            exported = _literal_all(node.value)
+        elif (
+            isinstance(node, ast.AugAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "__all__"
+        ):
+            if exported is not None and isinstance(node.op, ast.Add):
+                added = _literal_all(node.value)
+                exported = exported | added if added is not None else None
+            else:
+                exported = None
+    return exported
+
+
+def module_api(archive: ZipFile, path: str) -> tuple[dict[str, str], set[str] | None]:
     """Parse a bounded Python module without importing it."""
     with archive.open(path) as source:
         data = source.read(2_097_153)
@@ -72,4 +112,9 @@ def symbols(archive: ZipFile, path: str) -> dict[str, str]:
     tree = ast.parse(data, filename=path)
     result: dict[str, str] = {}
     _definitions(tree.body, path + ":", result)
-    return result
+    return result, _exports(tree.body)
+
+
+def symbols(archive: ZipFile, path: str) -> dict[str, str]:
+    """Parse a bounded Python module without importing it."""
+    return module_api(archive, path)[0]
