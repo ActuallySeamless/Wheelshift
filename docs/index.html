@@ -20,7 +20,7 @@ article{min-width:0}header a{display:inline-block;background:#076b56;color:white
 <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
+<nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="troubleshooting.html">Troubleshooting</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
 <main>
 <header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.3.1</small>
 <h1>What changed in your wheel?</h1>
@@ -63,7 +63,7 @@ orchard  1.0 → 1.1   (+3 B)
 wheelshift compare requests 2.31.0 2.32.3 --api --advice
 wheelshift history requests --limit 5</pre>
 <p>Omit the second version to compare with the latest PyPI release. To review a local candidate against a public build, use <code>wheelshift compare orchard latest dist/orchard-2.0-py3-none-any.whl</code>. History measures compressed downloads. Comparisons measure uncompressed payloads. <a href="example.html">Open an example HTML report</a>.</p>
-<p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths.</p>
+<p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths. Missing a matching wheel tag on PyPI? See the <a href="troubleshooting.html">troubleshooting guide for missing wheel tags</a>.</p>
 <pre>python -m pip install wheelshift
 wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
 <p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout.</p>
