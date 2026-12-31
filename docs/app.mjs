@@ -1,58 +1,96 @@
 import {published, readWheel, diff} from "./wheels.mjs";
 
-const byId = id => document.getElementById(id);
-const form = byId("compare"), status=byId("status"), results=byId("results");
-let rows=[];
-function render() {
-  const filter=byId("search").value.toLowerCase();
-  const visible=rows.filter(row=>row.join(" ").toLowerCase().includes(filter));
-  const fragment=document.createDocumentFragment();
-  for (const [kind, detail] of visible.slice(0,300)) {
-    const row=document.createElement("tr");
-    for (const text of [kind,detail]) {
-      const cell=document.createElement("td");
-      cell.textContent=text;
-      row.append(cell);
-    }
-    fragment.append(row);
-  }
-  byId("changes").replaceChildren(fragment);
-  byId("count").textContent="Showing "+Math.min(visible.length,300)+" of "+visible.length+" matches";
+export const PAGE_SIZE = 300;
+
+export function paginate(items, page = 1, pageSize = PAGE_SIZE) {
+  const total = items.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(1, Math.trunc(page) || 1), pages);
+  const startIndex = (current - 1) * pageSize;
+  const slice = items.slice(startIndex, startIndex + pageSize);
+  return {
+    page: current,
+    pages,
+    total,
+    start: total ? startIndex + 1 : 0,
+    end: startIndex + slice.length,
+    slice,
+  };
 }
 
-byId("search").addEventListener("input", render);
-function switchMode() {
-  const local=byId("local").checked;
-  byId("remoteFields").hidden=byId("remoteFields").disabled=local;
-  byId("files").hidden=byId("files").disabled=!local;
-  results.hidden=true;
-  status.textContent="";
+export function formatCount(view) {
+  if (!view.total) return "Showing 0 of 0 matches";
+  const range = `Showing ${view.start}–${view.end} of ${view.total} matches`;
+  return view.pages > 1 ? `${range} (page ${view.page} of ${view.pages})` : range;
 }
-byId("source").addEventListener("change",switchMode);
-switchMode();
-async function localFile(input) {
-  const file=byId(input).files[0];
-  if(!file || file.size>33554432) throw Error("Choose a wheel up to 32 MiB.");
-  return readWheel(await file.arrayBuffer());
-}
-form.addEventListener("submit",async event=>{
-  event.preventDefault();
-  results.hidden=true;
-  byId("run").disabled=true;
-  status.textContent="Reading wheel metadata…";
-  try {
-    const project=byId("project").value.trim();
-    const [a,b]=await Promise.all(byId("local").checked ?
-      [localFile("oldFile"),localFile("newFile")] :
-      [published(project,byId("old").value.trim()),published(project,byId("new").value.trim())]);
-    rows=diff(a,b);
-    status.textContent=a.name+"  "+a.version+" → "+b.version+"  ·  "+(b.size>=a.size?"+":"")+(b.size-a.size).toLocaleString()+" B  ·  "+rows.length+" changes";
-    byId("search").value="";
-    render();
-    results.hidden=false;
-  } catch(error) {
-    status.textContent=error.message+" Check the inputs or try the command line.";
-  } finally {
-    byId("run").disabled=false;
+
+if (typeof document !== "undefined") {
+  const byId = id => document.getElementById(id);
+  const form = byId("compare"), status=byId("status"), results=byId("results");
+  let rows=[], page=1;
+  function render() {
+    const filter=byId("search").value.toLowerCase();
+    const visible=rows.filter(row=>row.join(" ").toLowerCase().includes(filter));
+    const view=paginate(visible, page);
+    page=view.page;
+    const fragment=document.createDocumentFragment();
+    for (const [kind, detail] of view.slice) {
+      const row=document.createElement("tr");
+      for (const text of [kind,detail]) {
+        const cell=document.createElement("td");
+        cell.textContent=text;
+        row.append(cell);
+      }
+      fragment.append(row);
+    }
+    byId("changes").replaceChildren(fragment);
+    byId("count").textContent=formatCount(view);
+    const pager=byId("pager");
+    if (pager) {
+      pager.hidden=view.pages<=1;
+      byId("prevPage").disabled=view.page<=1;
+      byId("nextPage").disabled=view.page>=view.pages;
+      byId("pageInfo").textContent=`Page ${view.page} of ${view.pages}`;
+    }
   }
-});
+
+  byId("search").addEventListener("input", () => { page=1; render(); });
+  byId("prevPage")?.addEventListener("click", () => { if (page > 1) { page--; render(); } });
+  byId("nextPage")?.addEventListener("click", () => { page++; render(); });
+  function switchMode() {
+    const local=byId("local").checked;
+    byId("remoteFields").hidden=byId("remoteFields").disabled=local;
+    byId("files").hidden=byId("files").disabled=!local;
+    results.hidden=true;
+    status.textContent="";
+  }
+  byId("source").addEventListener("change",switchMode);
+  switchMode();
+  async function localFile(input) {
+    const file=byId(input).files[0];
+    if(!file || file.size>33554432) throw Error("Choose a wheel up to 32 MiB.");
+    return readWheel(await file.arrayBuffer());
+  }
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    results.hidden=true;
+    byId("run").disabled=true;
+    status.textContent="Reading wheel metadata…";
+    try {
+      const project=byId("project").value.trim();
+      const [a,b]=await Promise.all(byId("local").checked ?
+        [localFile("oldFile"),localFile("newFile")] :
+        [published(project,byId("old").value.trim()),published(project,byId("new").value.trim())]);
+      rows=diff(a,b);
+      status.textContent=a.name+"  "+a.version+" → "+b.version+"  ·  "+(b.size>=a.size?"+":"")+(b.size-a.size).toLocaleString()+" B  ·  "+rows.length+" changes";
+      byId("search").value="";
+      page=1;
+      render();
+      results.hidden=false;
+    } catch(error) {
+      status.textContent=error.message+" Check the inputs or try the command line.";
+    } finally {
+      byId("run").disabled=false;
+    }
+  });
+}
