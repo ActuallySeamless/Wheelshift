@@ -127,6 +127,25 @@ class WheelTests(unittest.TestCase):
                 self.assertEqual(self.old.read_bytes(), before_bytes)
                 self.assertEqual(self.new.read_bytes(), after_bytes)
 
+    def test_non_ascii_payload_paths(self):
+        removed = "caf\u00e9/na\u00efve.py"
+        added = "\u65e5\u672c\u8a9e/\u30e2\u30b8\u30e5\u30fc\u30eb.py"
+        build(self.folder, "1", files={"lib.py": "one", removed: "old"})
+        build(self.folder, "2", files={"lib.py": "one", added: "new"})
+
+        html_path = self.folder / "unicode-report.html"
+        code, out, err = self.run_cli("--json", "--html", str(html_path))
+        self.assertEqual((code, err), (0, ""))
+
+        data = json.loads(out)
+        self.assertEqual(
+            [(c["kind"], c["detail"]) for c in data["changes"]],
+            [("file.removed", removed), ("file.added", added)],
+        )
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn(removed, html)
+        self.assertIn(added, html)
+
     def test_duplicate_zip_member(self):
         with ZipFile(self.new, "w") as archive:
             archive.writestr(
