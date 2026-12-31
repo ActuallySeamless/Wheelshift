@@ -23,7 +23,7 @@ td{font:15px/1.5 monospace}td:first-child{color:#006950;font-weight:bold}
 <button type="button" id="reset" aria-label="Reset search and severity filters">Reset filters</button>
 </div>
 <table><thead><tr><th>Level</th><th>Change</th><th>Detail</th></tr></thead><tbody><tr data-level="review"><td>review</td><td>dependency.conflict</td><td>rich==12 does not satisfy &gt;=13</td></tr><tr data-level="review"><td>review</td><td>api.changed</td><td>orchard/__init__.py:main def() -&gt; def(fruit)</td></tr><tr data-level="review"><td>review</td><td>python.changed</td><td>&gt;=3.10 -&gt; &gt;=3.11</td></tr><tr data-level="review"><td>review</td><td>dependency.added</td><td>rich&gt;=13</td></tr><tr data-level="review"><td>review</td><td>command.removed</td><td>harvest</td></tr><tr data-level="info"><td>info</td><td>file.changed</td><td>orchard/__init__.py</td></tr><tr data-level="review"><td>review</td><td>file.removed</td><td>orchard/py.typed</td></tr></tbody></table>
-<footer aria-live="polite"></footer>
+<footer aria-live="polite">7 of 7 changes shown.</footer>
 <script>
 const query=document.querySelector('input'), level=document.querySelector('select'), reset=document.getElementById('reset');
 function filter(){
@@ -33,7 +33,8 @@ function filter(){
    !row.textContent.toLowerCase().includes(query.value.toLowerCase()));
   if(!row.hidden) visible++;
  }
- document.querySelector('footer').textContent=visible+' of 7 changes shown';
+ const count=visible+' of 7 changes shown.';
+ document.querySelector('footer').textContent=visible ? count : count+' No changes match the filters. Choose Reset filters to show all changes.';
 }
 query.oninput=level.onchange=filter;
 reset.onclick=()=>{query.value='';level.value='';filter();query.focus();};

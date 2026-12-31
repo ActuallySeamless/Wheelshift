@@ -40,10 +40,13 @@ wheelshift: orchard-1-py3-none-any.whl -> orchard-2-py3-none-any.whl (tag: py3-n
 For two local wheels, `--verbose` shows just the input filenames. No PyPI
 lookup or compatibility selection is needed.
 
-To keep the two streams apart in a shell, redirect stdout to the report file and stderr to a separate log:
+From the repository root, build the demo wheels and save the JSON report and diagnostics separately.
 
 ```sh
+python examples/demo.py
 wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --verbose --json > report.json 2> diagnostics.log
+python -c "import json, sys; print(json.load(sys.stdin)['project'])" < report.json
+cat diagnostics.log
 ```
 
 Here `report.json` contains only the JSON report, so it can be parsed directly, while the `--verbose` diagnostics are saved in `diagnostics.log`. The same split works when piping the report into another tool:
