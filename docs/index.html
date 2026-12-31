@@ -76,7 +76,9 @@ wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
 <p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout. See the <a href="schemas/report.v1.schema.json">comparison report schema</a>. Add <code>--verbose</code> to show the chosen filenames on stderr.</p>
 <p>To reproduce the example, clone the <a href="https://github.com/ActuallySeamless/Wheelshift">repository</a> and run these commands in the checkout.</p>
 <pre>python examples/demo.py
-wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --api --pin rich==12</pre></section>
+wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --api --pin rich==12</pre>
+<h3>Why payload and download size deltas differ</h3>
+<p>Payload is the sum of the uncompressed sizes of the files in the wheel. Download size is the size of the <code>.whl</code> file itself, which is a ZIP archive, so its files are compressed and each entry carries some header overhead. The two deltas therefore rarely match. As an example only, a 100-byte file that compresses to 20 bytes adds 100 bytes to payload but roughly 20 bytes, plus header overhead, to download size; the actual compressed size depends on the file contents. Even a zero-byte marker file such as <code>py.typed</code> can change download size by a small amount, because its ZIP entry still has a header, while adding nothing to payload. Removing such a marker also removes the signal that tells type checkers the package ships type information, so a zero payload delta does not mean the change is harmless.</p></section>
 <section id="ci"><h2>Review a pull request</h2>
 <p>Build the base and candidate wheels into separate directories. Add this step to an Ubuntu job with Python 3.10+ available. Each glob must match one wheel.</p>
 <pre>- uses: ActuallySeamless/Wheelshift@v0.4.0
