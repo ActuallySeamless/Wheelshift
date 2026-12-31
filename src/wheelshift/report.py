@@ -19,7 +19,10 @@ def html_report(report: Report) -> str:
 body{{margin:6vh auto;padding:0 5%;max-width:1080px;color:#152941;background:#fafbf9;font:17px/1.5 system-ui}}
 header{{font:bold 14px monospace;letter-spacing:.12em;color:#006950}}
 h1{{font-size:clamp(2rem,6vw,4rem);margin:18px 0 0;overflow-wrap:anywhere}}
-p{{color:#465a73}} input,select{{border:1px solid #94a7af;border-radius:6px;padding:10px;font:inherit;max-width:100%;box-sizing:border-box}}
+p{{color:#465a73}} input,select,button{{border:1px solid #94a7af;border-radius:6px;padding:10px;font:inherit;max-width:100%;box-sizing:border-box}}
+button{{background:#fff;color:#152941;cursor:pointer}}button:hover{{background:#eef5f2}}
+input:focus-visible,select:focus-visible,button:focus-visible{{outline:2px solid #006950;outline-offset:2px}}
+.controls{{display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
 table{{width:100%;text-align:left;border-collapse:collapse;margin-top:20px;table-layout:fixed}}
 td,th{{border-bottom:1px solid #cad7df;padding:14px 5px;overflow-wrap:anywhere}}th:first-child{{width:19%}}th:nth-child(2){{width:31%}}
 td{{font:15px/1.5 monospace}}td:first-child{{color:#006950;font-weight:bold}}
@@ -28,12 +31,15 @@ td{{font:15px/1.5 monospace}}td:first-child{{color:#006950;font-weight:bold}}
 <header>◈ WHEELSHIFT / RELEASE REPORT</header>
 <h1>{escape(report.project)}</h1>
 <p>{escape(report.before)} → {escape(report.after)} · {report.size_delta:+,} B · {count} to review</p>
+<div class="controls">
 <input type="search" aria-label="Search changes" placeholder="Search changes">
 <select aria-label="Severity"><option value="">All changes</option><option>review</option><option>info</option></select>
+<button type="button" id="reset" aria-label="Reset search and severity filters">Reset filters</button>
+</div>
 <table><thead><tr><th>Level</th><th>Change</th><th>Detail</th></tr></thead><tbody>{rows}</tbody></table>
 <footer aria-live="polite"></footer>
 <script>
-const query=document.querySelector('input'), level=document.querySelector('select');
+const query=document.querySelector('input'), level=document.querySelector('select'), reset=document.getElementById('reset');
 function filter(){{
  let visible=0;
  for(const row of document.querySelectorAll('tbody tr')){{
@@ -44,5 +50,6 @@ function filter(){{
  document.querySelector('footer').textContent=visible+' of {len(report.changes)} changes shown';
 }}
 query.oninput=level.onchange=filter;
+reset.onclick=()=>{{query.value='';level.value='';filter();query.focus();}};
 filter();
 </script></html>"""
