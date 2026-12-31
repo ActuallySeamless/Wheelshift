@@ -1,7 +1,7 @@
 // Run after python examples/demo.py with Node 22+.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {readWheel,diff} from "../docs/wheels.mjs";
+import {readWheel,diff,normalizeDependency} from "../docs/wheels.mjs";
 import {paginate,formatCount} from "../docs/app.mjs";
 const load=async v=>readWheel(await new Blob([await readFile("examples/orchard-"+v+"-py3-none-any.whl")]).arrayBuffer());
 const a=await load("1.0"), b=await load("1.1");
@@ -45,4 +45,31 @@ for (const requested of [3, 4]) {
 // Filtering to a smaller set clamps back to page 1.
 const filtered = paginate(rows301.filter(([, d]) => d === "f300.py"), 2);
 assert.deepEqual([filtered.page, filtered.pages, filtered.start, filtered.end, filtered.slice.length], [1, 1, 1, 1, 1]);
+
+// Conservative dependency formatting normalization
+assert.equal(normalizeDependency("requests (<3, >=2)"), normalizeDependency("requests>=2,<3"));
+assert.equal(normalizeDependency("click[extra, dev] >= 8.0 ; python_version < '3.12'"), normalizeDependency("click[extra,dev]>=8.0; python_version<'3.12'"));
+assert.notEqual(normalizeDependency('pkg; platform_release == "foo  bar"'), normalizeDependency('pkg; platform_release == "foo bar"'));
+assert.notEqual(normalizeDependency("pkg @ https://example.com/pkg-(1).whl"), normalizeDependency("pkg @ https://example.com/pkg-1.whl"));
+
+const base = {name:"orchard", version:"1.0", python:">=3.10", files:new Map(), size:0};
+assert.deepEqual(
+  diff(
+    {...base, deps:new Set(["requests (<3, >=2)", 'pkg; extra == "dev"', "tool @ https://example.com/tool-(1).whl"])},
+    {...base, deps:new Set(["requests>=2,<3", 'pkg ; extra=="dev"', "tool @ https://example.com/tool-(1).whl"])},
+  ),
+  [],
+);
+assert.deepEqual(
+  diff(
+    {...base, deps:new Set(["rich (>=12)", 'pkg; platform_release == "foo  bar"'])},
+    {...base, deps:new Set(["rich (>=13)", 'pkg; platform_release == "foo bar"'])},
+  ),
+  [
+    ["Requirement removed", "rich (>=12)"],
+    ["Requirement removed", 'pkg; platform_release == "foo  bar"'],
+    ["Requirement added", "rich (>=13)"],
+    ["Requirement added", 'pkg; platform_release == "foo bar"'],
+  ],
+);
 console.log("Browser wheel checks passed");
