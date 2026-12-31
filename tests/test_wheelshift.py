@@ -116,6 +116,17 @@ class WheelTests(unittest.TestCase):
         build(self.folder, "2", files={"a\x1b[31m.py": ""})
         self.assertNotIn("\x1b", self.run_cli()[1])
 
+    def test_html_cannot_overwrite_input_wheels(self):
+        before_bytes = self.old.read_bytes()
+        after_bytes = self.new.read_bytes()
+        for position, target in (("before", self.old), ("after", self.new)):
+            with self.subTest(position=position):
+                code, out, err = self.run_cli("--html", str(target))
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("wheelshift: report would overwrite an input wheel", err)
+                self.assertEqual(self.old.read_bytes(), before_bytes)
+                self.assertEqual(self.new.read_bytes(), after_bytes)
+
     def test_duplicate_zip_member(self):
         with ZipFile(self.new, "w") as archive:
             archive.writestr(
