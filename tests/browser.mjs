@@ -29,6 +29,19 @@ const page2 = paginate(rows301, 2);
 assert.deepEqual([page2.page, page2.pages, page2.start, page2.end, page2.slice.length], [2, 2, 301, 301, 1]);
 assert.equal(page2.slice[0][1], "f300.py");
 assert.equal(formatCount(page2), "Showing 301–301 of 301 matches (page 2 of 2)");
+
+const rows601 = Array.from({length: 601}, (_, i) => ["File added", `f${i}.py`]);
+const first = paginate(rows601, 0);
+assert.equal(first.page, 1);
+assert.deepEqual(first.slice, rows601.slice(0, 300));
+assert.equal(formatCount(first), "Showing 1–300 of 601 matches (page 1 of 3)");
+for (const requested of [3, 4]) {
+  const last = paginate(rows601, requested);
+  assert.equal(last.page, 3);
+  assert.deepEqual(last.slice, [["File added", "f600.py"]]);
+  assert.equal(formatCount(last), "Showing 601–601 of 601 matches (page 3 of 3)");
+}
+
 // Filtering to a smaller set clamps back to page 1.
 const filtered = paginate(rows301.filter(([, d]) => d === "f300.py"), 2);
 assert.deepEqual([filtered.page, filtered.pages, filtered.start, filtered.end, filtered.slice.length], [1, 1, 1, 1, 1]);
