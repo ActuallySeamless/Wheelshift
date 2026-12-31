@@ -104,6 +104,23 @@ class PyPITests(unittest.TestCase):
         self.assertEqual([r["version"] for r in history("orchard")], ["1", "2"])
         self.assertEqual(history("orchard", 1)[0]["version"], "2")
 
+    def test_history_at_maximum_limit(self):
+        for version in range(51, 2, -1):
+            filename = f"orchard-{version}-py3-none-any.whl"
+            self.releases[str(version)] = [
+                {
+                    **self.releases["1"][0],
+                    "filename": filename,
+                    "url": f"https://files.pythonhosted.org/{filename}",
+                }
+            ]
+
+        rows = history("orchard", limit=50)
+        self.assertEqual(
+            [row["version"] for row in rows], [str(v) for v in range(2, 52)]
+        )
+        self.assertEqual(self.fetcher.call_count, 1)
+
     def test_yanked(self):
         self.releases["2"][0]["yanked"] = True
         with self.assertRaises(ValueError):
