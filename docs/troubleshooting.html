@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting missing wheel tags · Wheelshift</title>
+<meta name="description" content="Understand source-only releases, disjoint platform tags and withdrawn wheels in Wheelshift, and choose a matching wheel pair locally.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fafbf9;color:#172a41;font:17px/1.6 system-ui}main,nav{max-width:860px;margin:auto;padding:0 5%}
+nav{display:flex;align-items:center;gap:24px;padding-block:24px;font-size:15px}strong{margin-right:auto;font-size:20px;letter-spacing:-.6px}
+a{color:#006950;text-underline-offset:4px}h1{font-size:clamp(32px,4.5vw,52px);line-height:1.08;letter-spacing:-.04em;margin:18px 0}
+h2{letter-spacing:-.025em;margin-top:0}p,li{max-width:72ch;color:#41546a}
+pre{padding:18px;background:#12273e;color:#e8f5fa;border-radius:12px;overflow:auto;font:14px/1.7 monospace}
+section{padding:28px 0;border-top:1px solid #d2dbdf}code{color:#006950;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;text-align:left;margin:18px 0}
+th,td{padding:10px 8px;border-bottom:1px solid #d2dbdf;vertical-align:top}
+th{color:#172a41}td{color:#41546a}
+@media(max-width:650px){nav{gap:12px;flex-wrap:wrap}pre{font-size:13px}}
+</style>
+</head>
+<body>
+<nav><strong>◈ Wheelshift</strong><a href="index.html">Home</a><a href="index.html#start">Guide</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
+<main>
+<h1>Troubleshooting missing wheel tags</h1>
+<p>When comparing PyPI releases, Wheelshift selects one wheel compatibility tag supported by your interpreter (or a universal <code>py3-none-any</code> wheel in the browser) that is present in both releases. If no shared wheel is found, check which of these three situations applies.</p>
+
+<section id="causes">
+<h2>Three reasons a wheel tag is missing</h2>
+<table>
+<thead><tr><th>Situation</th><th>What is on PyPI</th><th>What Wheelshift does</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>Source-only release</strong></td>
+  <td>Only a source archive (<code>.tar.gz</code> or <code>.zip</code>, <code>packagetype: sdist</code>) was uploaded; no <code>.whl</code> file exists.</td>
+  <td>Refuses with <code>no common wheel tag</code> (CLI) or <code>No universal Python 3 wheel</code> (browser). Wheelshift never executes build scripts from an sdist.</td>
+</tr>
+<tr>
+  <td><strong>Disjoint platform tags</strong></td>
+  <td>Both releases have wheels, but none of your interpreter's tags exist in both (for example, <code>cp311-manylinux_2_17_x86_64</code> in the old release vs. <code>cp312-manylinux_2_28_x86_64</code> in the new one, or only compiled wheels in the browser).</td>
+  <td>Refuses with <code>no common wheel tag for this interpreter</code> because comparing two different platform builds would report ABI/binary noise rather than release changes.</td>
+</tr>
+<tr>
+  <td><strong>Withdrawn (yanked) wheel</strong></td>
+  <td>PyPI marked the release or wheel as <code>yanked</code> after publication.</td>
+  <td>Skips yanked wheels in <code>wheelshift history</code> and when resolving <code>latest</code>. Naming the yanked version explicitly warns and still compares it for inspection.</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="local-pair">
+<h2>How to choose a matching pair locally</h2>
+<p>When PyPI auto-selection cannot find a shared wheel for your current interpreter, download or build a matching pair of wheels for one target platform and compare them as local files.</p>
+
+<h3>Option 1: Download two wheels for one explicit target tag</h3>
+<p>Use <code>pip download</code> with <code>--only-binary=:all:</code> and explicit target flags so both releases resolve to the same Python, ABI and platform tags:</p>
+<pre>mkdir -p wheels/before wheels/after
+
+python -m pip download --no-deps --only-binary=:all: \
+  --platform manylinux2014_x86_64 --python-version 3.12 --abi cp312 --implementation cp \
+  -d wheels/before PACKAGE==1.0.0
+
+python -m pip download --no-deps --only-binary=:all: \
+  --platform manylinux2014_x86_64 --python-version 3.12 --abi cp312 --implementation cp \
+  -d wheels/after PACKAGE==1.1.0
+
+wheelshift wheels/before/*.whl wheels/after/*.whl --api</pre>
+<p>Confirm both filenames end with the same compatibility tag (for example, <code>-cp312-cp312-manylinux2014_x86_64.whl</code> or <code>-py3-none-any.whl</code>) before reviewing the diff.</p>
+
+<h3>Option 2: Inspect a yanked release or a local candidate</h3>
+<p>If a published release was yanked, pass its exact version number explicitly rather than <code>latest</code>:</p>
+<pre>wheelshift compare PACKAGE 1.0.0 1.0.1 --api</pre>
+<p>If one release is source-only, build both versions in an isolated environment for the same target platform and compare the resulting wheels:</p>
+<pre>python -m build --wheel --outdir dist-before/ path/to/old-checkout
+python -m build --wheel --outdir dist-after/  path/to/new-checkout
+wheelshift dist-before/*.whl dist-after/*.whl --api</pre>
+<p>You can also load any two local <code>.whl</code> files up to 32 MiB directly in the <a href="index.html#try">browser comparison tool</a> under <strong>Local files</strong> without uploading them.</p>
+</section>
+</main>
+</body>
+</html>
