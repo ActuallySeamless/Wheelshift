@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wheelshift"
-version = "0.3.1"
+version = "0.4.0"
 description = "Review changes between Python wheels before publishing a release."
 readme = "README.md"
 license = "MIT"

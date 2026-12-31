@@ -42,6 +42,7 @@ class _Wheel:
     python: str
     dependencies: set[str]
     commands: dict[str, str]
+    gui_commands: dict[str, str]
     files: dict[str, tuple[int, int]]
     api: dict[str, str]
     skipped: set[str]
@@ -59,18 +60,20 @@ def _metadata(archive: ZipFile, path: str) -> bytes:
     return data
 
 
-def _commands(data: bytes) -> dict[str, str]:
+def _commands(data: bytes) -> tuple[dict[str, str], dict[str, str]]:
     parser = configparser.ConfigParser(interpolation=None, delimiters=("=",))
     parser.optionxform = str  # type: ignore[method-assign]
     try:
         parser.read_string(data.decode("utf-8"))
     except configparser.Error as exc:
         raise ValueError("invalid entry_points.txt") from exc
-    return (
+    console = (
         dict(parser.items("console_scripts"))
         if parser.has_section("console_scripts")
         else {}
     )
+    gui = dict(parser.items("gui_scripts")) if parser.has_section("gui_scripts") else {}
+    return console, gui
 
 
 def _read(path: str | Path, inspect_api: bool) -> _Wheel:
@@ -96,7 +99,9 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
         if not name or not version:
             raise ValueError("empty Name or Version")
         entry = root + "/entry_points.txt"
-        commands = _commands(_metadata(archive, entry)) if entry in names else {}
+        commands, gui_commands = (
+            _commands(_metadata(archive, entry)) if entry in names else ({}, {})
+        )
         data_prefix = root.removesuffix(".dist-info") + ".data/"
         files = {}
         api = {}
@@ -126,6 +131,7 @@ def _read(path: str | Path, inspect_api: bool) -> _Wheel:
             str(headers.get("Requires-Python", "")).strip(),
             {str(d).strip() for d in headers.get_all("Requires-Dist", [])},
             commands,
+            gui_commands,
             files,
             {key: value for module in api.values() for key, value in module.items()},
             skipped,
@@ -187,19 +193,23 @@ def compare(
         changes.append(Change("review", "dependency.removed", dep))
     for dep in sorted(candidate[key] for key in candidate.keys() - previous.keys()):
         changes.append(Change("review", "dependency.added", dep))
-    for cmd in sorted(old.commands.keys() | new.commands.keys()):
-        if cmd not in new.commands:
-            changes.append(Change("review", "command.removed", cmd))
-        elif cmd not in old.commands:
-            changes.append(Change("info", "command.added", cmd))
-        elif old.commands[cmd] != new.commands[cmd]:
-            changes.append(
-                Change(
-                    "review",
-                    "command.changed",
-                    f"{cmd}: {old.commands[cmd]} -> {new.commands[cmd]}",
+    for prefix, before_cmds, after_cmds in (
+        ("command", old.commands, new.commands),
+        ("gui_command", old.gui_commands, new.gui_commands),
+    ):
+        for cmd in sorted(before_cmds.keys() | after_cmds.keys()):
+            if cmd not in after_cmds:
+                changes.append(Change("review", f"{prefix}.removed", cmd))
+            elif cmd not in before_cmds:
+                changes.append(Change("info", f"{prefix}.added", cmd))
+            elif before_cmds[cmd] != after_cmds[cmd]:
+                changes.append(
+                    Change(
+                        "review",
+                        f"{prefix}.changed",
+                        f"{cmd}: {before_cmds[cmd]} -> {after_cmds[cmd]}",
+                    )
                 )
-            )
     for path in sorted(old.files.keys() | new.files.keys()):
         if path not in new.files:
             changes.append(Change("review", "file.removed", path))

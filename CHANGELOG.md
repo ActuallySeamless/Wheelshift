@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.4.0
+
+- Review GUI launcher changes separately from console commands. Removed or retargeted GUI launchers trigger review. New ones are informational.
+- Validate comparison output with the [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json). Consumers with a fixed list of change kinds should allow `gui_command.added`, `gui_command.changed` and `gui_command.removed`.
+- Browse more than 300 changes with pagination and reset search and severity filters in standalone HTML reports.
+- Find [wheel tag troubleshooting](https://actuallyseamless.github.io/Wheelshift/troubleshooting.html) and a Windows PowerShell example in the guide.
+- Expand tests for history limits, Unicode filenames and protecting input wheels from accidental overwrites.
+
+- [#25](https://github.com/ActuallySeamless/Wheelshift/issues/25) Show comparison filenames and the shared PyPI wheel tag on stderr with `--verbose`.
+
+Thanks to [MakaBaka67](https://github.com/ActuallySeamless/Wheelshift/pull/32) and [DankOMaster](https://github.com/ActuallySeamless/Wheelshift/pull/42) for contributing to this release.
+
 ## 0.3.1
 
 - [#14](https://github.com/ActuallySeamless/Wheelshift/issues/14) Reject conflicting `--pin` values for the same normalized name. Equivalent pins such as `my_lib==2` and `My-Lib==2.0` still work. Conflicts now exit with status 2 and report both versions on stderr without emitting a JSON report.

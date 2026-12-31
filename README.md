@@ -29,6 +29,17 @@ For example, Requests 2.31.0 → 2.32.3 changes the declared Python minimum from
 
 Replace the example project and paths with your own. Remote mode sends the package name and requested versions to public PyPI. Local wheels stay on your computer. Both modes support `--json`, `--html` and `--fail-on-review` for comparisons. Use `--advice` for suggested checks in terminal output.
 
+Use `wheelshift compare orchard 1 2 --verbose --json` to see which wheels
+were selected. Diagnostics go to stderr; stdout still contains only the
+JSON report. For example, with a synthetic `orchard` release:
+
+```text
+wheelshift: orchard-1-py3-none-any.whl -> orchard-2-py3-none-any.whl (tag: py3-none-any)
+```
+
+For two local wheels, `--verbose` shows just the input filenames. No PyPI
+lookup or compatibility selection is needed.
+
 Wheelshift looks for a shared wheel tag supported by the running interpreter, checks the file size and SHA-256 against PyPI metadata and removes temporary downloads. The limit is 100 MiB per wheel. No source builds are attempted. Explicit versions may inspect a withdrawn file with a warning. History skips prereleases and withdrawn files, tracks one tag and reports compressed downloads, while the comparison reports uncompressed payload changes.
 
 Python callers can use `from wheelshift import compare_pypi, history`, then `compare_pypi("requests", "2.31.0", "2.32.3", api=True)` or `history("requests", limit=5)`.
@@ -72,14 +83,14 @@ wheelshift previous.whl candidate.whl --json --fail-on-review > report.json
 | 1 | At least one review item was found with `--fail-on-review` |
 | 2 | Invalid arguments, unreadable input or mismatched projects |
 
-Review items include removed files, removed or retargeted console commands, and any change to Python or dependency requirements. Added files, edited files and new commands are informational. A review item may be intentional.
+Review items include removed files, removed or retargeted console and GUI entry points, and any change to Python or dependency requirements. Added files, edited files and new console or GUI entry points are informational. A review item may be intentional.
 
 ## GitHub Actions
 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.3.1
+- uses: ActuallySeamless/Wheelshift@v0.4.0
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
@@ -100,13 +111,13 @@ if report.needs_review:
             print(change.kind, change.detail)
 ```
 
-JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
+The [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json) covers comparison reports. JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
 
 ## Scope
 
 - File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
 - Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
-- Only console scripts, Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
+- Only console scripts, GUI scripts (`gui_scripts`), Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
 - Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
 - `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
 - Use trusted build artifacts. This tool does not validate every wheel field or guarantee compatibility.

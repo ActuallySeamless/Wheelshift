@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json",
+  "title": "Wheelshift comparison report (v1)",
+  "description": "Machine-readable schema for JSON output produced by `wheelshift --json` and `wheelshift compare --json`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "before",
+    "after",
+    "size_delta",
+    "changes"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized distribution name."
+    },
+    "before": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version string from the baseline wheel METADATA."
+    },
+    "after": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version string from the candidate wheel METADATA."
+    },
+    "size_delta": {
+      "type": "integer",
+      "description": "Change in total uncompressed payload bytes (after minus before)."
+    },
+    "changes": {
+      "type": "array",
+      "description": "Ordered list of tracked changes between the two wheels.",
+      "items": {
+        "$ref": "#/$defs/change"
+      }
+    }
+  },
+  "$defs": {
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "kind",
+        "detail"
+      ],
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": [
+            "review",
+            "info"
+          ],
+          "description": "Whether the change triggers --fail-on-review (review) or is informational (info)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "api.changed",
+            "api.removed",
+            "api.skipped",
+            "command.added",
+            "command.changed",
+            "command.removed",
+            "dependency.added",
+            "dependency.conflict",
+            "dependency.removed",
+            "file.added",
+            "file.changed",
+            "file.removed",
+            "gui_command.added",
+            "gui_command.changed",
+            "gui_command.removed",
+            "python.changed"
+          ],
+          "description": "Category and change type identifier."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Human-readable description of the affected symbol, requirement, command, or path."
+        }
+      }
+    }
+  }
+}

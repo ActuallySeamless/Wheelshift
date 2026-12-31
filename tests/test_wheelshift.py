@@ -93,6 +93,33 @@ class WheelTests(unittest.TestCase):
             ["command.removed", "command.changed", "command.added"],
         )
 
+    def test_gui_commands_tracked_separately(self):
+        build(
+            self.folder,
+            "1",
+            commands="orchard = cli:main\nSame = cli:one",
+            gui_commands="Orchard = gui:old\norchard = gui:main\nSame = gui:one",
+        )
+        build(
+            self.folder,
+            "2",
+            commands="orchard = cli:main\nSame = cli:two",
+            gui_commands="orchard = gui:new\nSame = gui:one\nViewer = gui:view",
+        )
+        report = compare(self.old, self.new)
+        self.assertEqual(
+            [(c.severity, c.kind, c.detail) for c in report.changes],
+            [
+                ("review", "command.changed", "Same: cli:one -> cli:two"),
+                ("review", "gui_command.removed", "Orchard"),
+                ("info", "gui_command.added", "Viewer"),
+                ("review", "gui_command.changed", "orchard: gui:main -> gui:new"),
+            ],
+        )
+        code, out, err = self.run_cli("--advice")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("gui_command:", out)
+
     def test_different_projects(self):
         with self.assertRaisesRegex(ValueError, "different projects"):
             compare(self.old, build(self.folder, "3", name="another"))
@@ -115,6 +142,36 @@ class WheelTests(unittest.TestCase):
     def test_terminal_escape(self):
         build(self.folder, "2", files={"a\x1b[31m.py": ""})
         self.assertNotIn("\x1b", self.run_cli()[1])
+
+    def test_html_cannot_overwrite_input_wheels(self):
+        before_bytes = self.old.read_bytes()
+        after_bytes = self.new.read_bytes()
+        for position, target in (("before", self.old), ("after", self.new)):
+            with self.subTest(position=position):
+                code, out, err = self.run_cli("--html", str(target))
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("wheelshift: report would overwrite an input wheel", err)
+                self.assertEqual(self.old.read_bytes(), before_bytes)
+                self.assertEqual(self.new.read_bytes(), after_bytes)
+
+    def test_non_ascii_payload_paths(self):
+        removed = "caf\u00e9/na\u00efve.py"
+        added = "\u65e5\u672c\u8a9e/\u30e2\u30b8\u30e5\u30fc\u30eb.py"
+        build(self.folder, "1", files={"lib.py": "one", removed: "old"})
+        build(self.folder, "2", files={"lib.py": "one", added: "new"})
+
+        html_path = self.folder / "unicode-report.html"
+        code, out, err = self.run_cli("--json", "--html", str(html_path))
+        self.assertEqual((code, err), (0, ""))
+
+        data = json.loads(out)
+        self.assertEqual(
+            [(c["kind"], c["detail"]) for c in data["changes"]],
+            [("file.removed", removed), ("file.added", added)],
+        )
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn(removed, html)
+        self.assertIn(added, html)
 
     def test_duplicate_zip_member(self):
         with ZipFile(self.new, "w") as archive:

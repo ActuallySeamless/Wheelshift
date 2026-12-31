@@ -19,6 +19,11 @@ def _safe(text: str) -> str:
     return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
 
 
+def _show_selection(before: str, after: str, tag: str | None = None) -> None:
+    suffix = f" (tag: {tag})" if tag else ""
+    print(_safe(f"wheelshift: {before} -> {after}{suffix}"), file=sys.stderr)
+
+
 def render(report: Report) -> str:
     unit = "byte" if abs(report.size_delta) == 1 else "bytes"
     title = f"{report.project}  {report.before} -> {report.after}  ({report.size_delta:+,} {unit})"
@@ -68,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         parser.add_argument("after")
     parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="show wheel filenames and the selected PyPI tag on stderr",
+    )
+    parser.add_argument(
         "--advice", action="store_true", help="include migration checks in text output"
     )
     parser.add_argument(
@@ -95,9 +105,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if mode == "compare":
             report = compare_pypi(
-                args.project, args.before, args.after, api=args.api, pins=args.pin
+                args.project,
+                args.before,
+                args.after,
+                api=args.api,
+                pins=args.pin,
+                on_selection=_show_selection if args.verbose else None,
             )
         else:
+            if args.verbose:
+                _show_selection(Path(args.before).name, Path(args.after).name)
             report = compare(args.before, args.after, api=args.api, pins=args.pin)
         if args.html:
             if args.html.exists() and any(
@@ -127,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             "python": "Test the oldest Python version you support against the new Requires-Python range.",
             "file": "Check package-data rules and verify imports and resources in a clean installation.",
             "command": "Update scripts and CI jobs that invoke removed or retargeted commands.",
+            "gui_command": "Update desktop launchers and shortcuts that invoke removed or retargeted GUI entry points.",
         }
         for group in sorted(
             {c.kind.split(".")[0] for c in report.changes if c.severity == "review"}

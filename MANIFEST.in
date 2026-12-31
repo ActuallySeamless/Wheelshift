@@ -1,1 +1,2 @@
+include docs/schemas/report.v1.schema.json tests/fixtures/*.json CHANGELOG.md
 include CONTRIBUTING.md ROADMAP.md examples/demo.py

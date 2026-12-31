@@ -20,9 +20,9 @@ article{min-width:0}header a{display:inline-block;background:#076b56;color:white
 <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
+<nav><strong>◈ Wheelshift</strong><a href="#start">Guide</a><a href="troubleshooting.html">Troubleshooting</a><a href="#ci">CI</a><a href="https://github.com/ActuallySeamless/Wheelshift">GitHub ↗</a></nav>
 <main>
-<header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.3.1</small>
+<header><article><small>PYTHON 3.10+ &nbsp; / &nbsp; V0.4.0</small>
 <h1>What changed in your wheel?</h1>
 <p>Find missing files, changed function signatures and dependency conflicts before you publish. Compare two builds without installing either one.</p>
 <a href="#try">Compare wheels →</a></article>
@@ -56,27 +56,30 @@ orchard  1.0 → 1.1   (+3 B)
 <p id="status" role="status"></p>
 <div id="results" hidden><input id="search" type="search" aria-label="Filter changes" placeholder="Filter changes by filename or requirement">
 <p id="count" aria-live="polite"></p>
-<table><thead><tr><th>Change</th><th>Detail</th></tr></thead><tbody id="changes"></tbody></table></div>
+<table><thead><tr><th>Change</th><th>Detail</th></tr></thead><tbody id="changes"></tbody></table>
+<nav id="pager" aria-label="Comparison results pages" hidden><button type="button" id="prevPage">Previous</button><span id="pageInfo" aria-live="polite"></span><button type="button" id="nextPage">Next</button></nav></div>
 <p>The browser compares file sizes and CRCs, raw dependency lines and Python requirements. Formatting alone can change a line. Use the CLI for parsed requirements, commands and API signatures.</p></section>
 <section id="start"><h2>Compare releases from the terminal</h2>
 <pre>python -m pip install --upgrade wheelshift
 wheelshift compare requests 2.31.0 2.32.3 --api --advice
 wheelshift history requests --limit 5</pre>
 <p>Omit the second version to compare with the latest PyPI release. To review a local candidate against a public build, use <code>wheelshift compare orchard latest dist/orchard-2.0-py3-none-any.whl</code>. History measures compressed downloads. Comparisons measure uncompressed payloads. <a href="example.html">Open an example HTML report</a>.</p>
-<p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths.</p>
+<p>On Windows PowerShell, verify that exactly one release candidate wheel exists before passing its quoted full path (safe when directories contain spaces) to <code>compare</code>:</p>
+<pre>$wheels = @(Get-ChildItem -Path "C:\Users\Alex Rivera\My Packages\orchard\dist\*.whl" -File)
+if ($wheels.Count -ne 1) {
+    throw "Expected 1 wheel in dist, found $($wheels.Count)."
+}
+wheelshift compare orchard latest "$($wheels[0].FullName)"</pre>
+<p>Use a virtual environment and two trusted wheels built for the same platform. Replace the filenames with your actual paths. Missing a matching wheel tag on PyPI? See the <a href="troubleshooting.html">troubleshooting guide for missing wheel tags</a>.</p>
 <pre>python -m pip install wheelshift
 wheelshift old.whl new.whl --api --pin rich==12 --html report.html</pre>
-<h3>Why payload and download deltas differ</h3>
-<p>A comparison reports the uncompressed payload: the files that get installed, excluding the <code>.dist-info</code> metadata directory. History reports the compressed archive a user downloads, metadata included. The two numbers measure different things, so they can move in opposite directions.</p>
-<p>Take two small local archives. The old one has <code>orchard/__init__.py</code> at 27 bytes, an empty <code>orchard/py.typed</code> marker, and a long repeated summary in its metadata. The new one has <code>orchard/__init__.py</code> at 30 bytes, no <code>py.typed</code>, and a one line summary. The payload delta is +3 bytes, because 30 minus 27 is 3 and the empty marker adds nothing either way. The metadata shrank by 1,195 uncompressed bytes, but ZIP compression had already squeezed the repeated summary down, so the archive on disk only fell from 764 to 640 bytes, a download delta of -124 bytes. A metadata change can shrink the download a lot while the payload grows a little, and compression decides how much of that metadata change ever reaches the download size.</p>
-<p>The empty <code>py.typed</code> file still matters. Removing it changes no byte count, but it tells type checkers the package no longer ships inline types, so Wheelshift reports <code>file.removed</code> for review. Size alone would miss it.</p>
-<p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout.</p>
+<p>Open <code>report.html</code> locally to search by filename or filter to review items. Repeat <code>--pin</code> for each exact dependency version to check. Use <code>--json</code> to send structured data to stdout. See the <a href="schemas/report.v1.schema.json">comparison report schema</a>. Add <code>--verbose</code> to show the chosen filenames on stderr.</p>
 <p>To reproduce the example, clone the <a href="https://github.com/ActuallySeamless/Wheelshift">repository</a> and run these commands in the checkout.</p>
 <pre>python examples/demo.py
 wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --api --pin rich==12</pre></section>
 <section id="ci"><h2>Review a pull request</h2>
 <p>Build the base and candidate wheels into separate directories. Add this step to an Ubuntu job with Python 3.10+ available. Each glob must match one wheel.</p>
-<pre>- uses: ActuallySeamless/Wheelshift@v0.3.1
+<pre>- uses: ActuallySeamless/Wheelshift@v0.4.0
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
