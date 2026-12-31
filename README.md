@@ -90,7 +90,7 @@ Review items include removed files, removed or retargeted console and GUI entry 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.3.1
+- uses: ActuallySeamless/Wheelshift@v0.4.0
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
@@ -111,7 +111,7 @@ if report.needs_review:
             print(change.kind, change.detail)
 ```
 
-JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
+The [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json) covers comparison reports. JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
 
 ## Scope
 

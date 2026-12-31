@@ -73,6 +73,9 @@
             "file.added",
             "file.changed",
             "file.removed",
+            "gui_command.added",
+            "gui_command.changed",
+            "gui_command.removed",
             "python.changed"
           ],
           "description": "Category and change type identifier."

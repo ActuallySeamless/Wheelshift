@@ -112,6 +112,14 @@ class SchemaTests(unittest.TestCase):
             json.loads((FIXTURES / "report-changed.json").read_text(encoding="utf-8")),
         )
 
+    def test_gui_changes_match_schema(self):
+        with TemporaryDirectory() as tmp:
+            old = build(Path(tmp), "1", gui_commands="old = app:main\nedit = app:edit")
+            new = build(Path(tmp), "2", gui_commands="new = app:main\nedit = app:open")
+            data = json.loads(json.dumps(asdict(compare(old, new))))
+        self.assertEqual(len(data["changes"]), 3)
+        self.assertEqual(validate(data, self.schema), [])
+
     def test_schema_rejects_invalid_payloads(self):
         valid = json.loads(
             (FIXTURES / "report-unchanged.json").read_text(encoding="utf-8")

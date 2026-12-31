@@ -1,5 +1,11 @@
 # Wheelshift roadmap
 
+## Shipped in 0.4.0
+
+- Track GUI entry points separately from console commands.
+- Inspect wheel selection with `--verbose` and validate comparison reports against the v1 JSON schema.
+- Page through large browser comparisons and reset filters in standalone reports.
+
 ## Shipped in 0.3.0
 
 - Compare releases from PyPI or a local candidate against the published baseline.
@@ -13,7 +19,6 @@
 
 ## Next comparisons
 
-- Detect GUI entry points separately from console commands.
 - Compare wheel compatibility tags across releases.
 - Inspect type stubs when runtime Python source is absent.
 - Compare source distributions with built wheels to detect missing package data. Explore path mapping for src layouts before enabling this by default.
