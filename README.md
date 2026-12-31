@@ -40,6 +40,20 @@ wheelshift: orchard-1-py3-none-any.whl -> orchard-2-py3-none-any.whl (tag: py3-n
 For two local wheels, `--verbose` shows just the input filenames. No PyPI
 lookup or compatibility selection is needed.
 
+To keep the two streams apart in a shell, redirect stdout to the report file and stderr to a separate log:
+
+```sh
+wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --verbose --json > report.json 2> diagnostics.log
+```
+
+Here `report.json` contains only the JSON report, so it can be parsed directly, while the `--verbose` diagnostics are saved in `diagnostics.log`. The same split works when piping the report into another tool:
+
+```sh
+wheelshift examples/orchard-1.0-py3-none-any.whl examples/orchard-1.1-py3-none-any.whl --verbose --json 2> diagnostics.log | python -m json.tool
+```
+
+Avoid `2>&1` in these examples: merging stderr into stdout would mix the diagnostics into the JSON and break parsers.
+
 Wheelshift looks for a shared wheel tag supported by the running interpreter, checks the file size and SHA-256 against PyPI metadata and removes temporary downloads. The limit is 100 MiB per wheel. No source builds are attempted. Explicit versions may inspect a withdrawn file with a warning. History skips prereleases and withdrawn files, tracks one tag and reports compressed downloads, while the comparison reports uncompressed payload changes.
 
 Python callers can use `from wheelshift import compare_pypi, history`, then `compare_pypi("requests", "2.31.0", "2.32.3", api=True)` or `history("requests", limit=5)`.
