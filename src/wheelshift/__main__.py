@@ -144,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             "python": "Test the oldest Python version you support against the new Requires-Python range.",
             "file": "Check package-data rules and verify imports and resources in a clean installation.",
             "command": "Update scripts and CI jobs that invoke removed or retargeted commands.",
+            "gui_command": "Update desktop launchers and shortcuts that invoke removed or retargeted GUI entry points.",
         }
         for group in sorted(
             {c.kind.split(".")[0] for c in report.changes if c.severity == "review"}

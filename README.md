@@ -83,7 +83,7 @@ wheelshift previous.whl candidate.whl --json --fail-on-review > report.json
 | 1 | At least one review item was found with `--fail-on-review` |
 | 2 | Invalid arguments, unreadable input or mismatched projects |
 
-Review items include removed files, removed or retargeted console commands, and any change to Python or dependency requirements. Added files, edited files and new commands are informational. A review item may be intentional.
+Review items include removed files, removed or retargeted console and GUI entry points, and any change to Python or dependency requirements. Added files, edited files and new console or GUI entry points are informational. A review item may be intentional.
 
 ## GitHub Actions
 
@@ -117,7 +117,7 @@ JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of 
 
 - File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
 - Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
-- Only console scripts, Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
+- Only console scripts, GUI scripts (`gui_scripts`), Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
 - Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
 - `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
 - Use trusted build artifacts. This tool does not validate every wheel field or guarantee compatibility.
