@@ -1,0 +1,43 @@
+{
+  "project": "orchard",
+  "before": "1.0",
+  "after": "1.1",
+  "size_delta": 3,
+  "changes": [
+    {
+      "severity": "review",
+      "kind": "dependency.conflict",
+      "detail": "rich==12 does not satisfy >=13"
+    },
+    {
+      "severity": "review",
+      "kind": "api.changed",
+      "detail": "orchard/__init__.py:main def() -> def(fruit)"
+    },
+    {
+      "severity": "review",
+      "kind": "python.changed",
+      "detail": ">=3.10 -> >=3.11"
+    },
+    {
+      "severity": "review",
+      "kind": "dependency.added",
+      "detail": "rich>=13"
+    },
+    {
+      "severity": "review",
+      "kind": "command.removed",
+      "detail": "harvest"
+    },
+    {
+      "severity": "info",
+      "kind": "file.changed",
+      "detail": "orchard/__init__.py"
+    },
+    {
+      "severity": "review",
+      "kind": "file.removed",
+      "detail": "orchard/py.typed"
+    }
+  ]
+}
