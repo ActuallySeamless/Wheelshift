@@ -154,6 +154,21 @@ class WheelTests(unittest.TestCase):
                 self.assertEqual(self.old.read_bytes(), before_bytes)
                 self.assertEqual(self.new.read_bytes(), after_bytes)
 
+    def test_html_cannot_overwrite_input_through_hard_link(self):
+        before_bytes = self.old.read_bytes()
+        after_bytes = self.new.read_bytes()
+        report = self.folder / "report.html"
+        try:
+            report.hardlink_to(self.new)
+        except OSError as exc:
+            self.skipTest(f"Cannot create a hard link: {exc}")
+
+        code, out, err = self.run_cli("--html", str(report))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("wheelshift: report would overwrite an input wheel", err)
+        self.assertEqual(self.old.read_bytes(), before_bytes)
+        self.assertEqual(self.new.read_bytes(), after_bytes)
+
     def test_non_ascii_payload_paths(self):
         removed = "caf\u00e9/na\u00efve.py"
         added = "\u65e5\u672c\u8a9e/\u30e2\u30b8\u30e5\u30fc\u30eb.py"
