@@ -131,6 +131,21 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("dependency.conflict", output.read_text(encoding="utf-8"))
 
+    def test_html_report_without_changes(self):
+        wheel = build(self.folder, "1")
+        output = html_report(compare(wheel, wheel))
+        self.assertIn('<footer aria-live="polite">0 of 0 changes shown.', output)
+        self.assertIn("No changes detected between these wheels.", output)
+        self.assertNotIn("No changes match the filters.", output)
+
+    def test_html_report_with_filtered_changes(self):
+        old = build(self.folder, "1", files={"lib.py": "one"})
+        new = build(self.folder, "2", files={"lib.py": "two"})
+        output = html_report(compare(old, new))
+        self.assertIn('<footer aria-live="polite">1 of 1 changes shown.', output)
+        self.assertNotIn("No changes detected between these wheels.", output)
+        self.assertIn("No changes match the filters. Choose Reset filters", output)
+
     def test_html_report_reset_control_and_focus(self):
         old = build(self.folder, "1")
         new = build(self.folder, "2", dependencies=("rich>=13",))

@@ -12,6 +12,15 @@ def html_report(report: Report) -> str:
         for c in report.changes
     )
     count = sum(c.severity == "review" for c in report.changes)
+    total = len(report.changes)
+    empty = (
+        "No changes match the filters. Choose Reset filters to show all changes."
+        if total
+        else "No changes detected between these wheels."
+    )
+    initial = f"{total} of {total} changes shown."
+    if not total:
+        initial += " " + empty
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(report.project)} · Wheelshift</title>
@@ -37,7 +46,7 @@ td{{font:15px/1.5 monospace}}td:first-child{{color:#006950;font-weight:bold}}
 <button type="button" id="reset" aria-label="Reset search and severity filters">Reset filters</button>
 </div>
 <table><thead><tr><th>Level</th><th>Change</th><th>Detail</th></tr></thead><tbody>{rows}</tbody></table>
-<footer aria-live="polite"></footer>
+<footer aria-live="polite">{initial}</footer>
 <script>
 const query=document.querySelector('input'), level=document.querySelector('select'), reset=document.getElementById('reset');
 function filter(){{
@@ -47,7 +56,8 @@ function filter(){{
    !row.textContent.toLowerCase().includes(query.value.toLowerCase()));
   if(!row.hidden) visible++;
  }}
- document.querySelector('footer').textContent=visible+' of {len(report.changes)} changes shown';
+ const count=visible+' of {total} changes shown.';
+ document.querySelector('footer').textContent=visible ? count : count+' {empty}';
 }}
 query.oninput=level.onchange=filter;
 reset.onclick=()=>{{query.value='';level.value='';filter();query.focus();}};
