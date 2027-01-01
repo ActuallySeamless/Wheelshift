@@ -30,6 +30,7 @@ if (typeof document !== "undefined") {
   let rows=[], page=1;
   function render() {
     const filter=byId("search").value.toLowerCase();
+    byId("clearFilter").hidden = !filter;
     const visible=rows.filter(row=>row.join(" ").toLowerCase().includes(filter));
     const view=paginate(visible, page);
     page=view.page;
@@ -55,6 +56,7 @@ if (typeof document !== "undefined") {
   }
 
   byId("search").addEventListener("input", () => { page=1; render(); });
+  byId("clearFilter")?.addEventListener("click", () => { byId("search").value = ""; page = 1; render(); byId("search").focus(); });
   byId("prevPage")?.addEventListener("click", () => { if (page > 1) { page--; render(); } });
   byId("nextPage")?.addEventListener("click", () => { page++; render(); });
   function switchMode() {
