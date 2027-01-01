@@ -61,6 +61,34 @@ class PyPITests(unittest.TestCase):
         local = self.folder / self.releases["1"][0]["filename"]
         self.assertEqual(compare_pypi("orchard", "latest", str(local)).before, "2")
 
+    def test_verbose_local_output_keeps_spaced_wheel_names_private(self):
+        spaced = self.folder / "my wheels"
+        spaced.mkdir()
+        before = spaced / "before wheel.whl"
+        after = spaced / "after wheel.whl"
+        before.write_bytes(
+            self.files[
+                "https://files.pythonhosted.org/" + self.releases["1"][0]["filename"]
+            ]
+        )
+        after.write_bytes(
+            self.files[
+                "https://files.pythonhosted.org/" + self.releases["2"][0]["filename"]
+            ]
+        )
+        self.fetcher.reset_mock()
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main([str(before), str(after), "--verbose", "--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["project"], "orchard")
+        self.assertEqual(
+            err.getvalue().strip(), "wheelshift: before wheel.whl -> after wheel.whl"
+        )
+        self.assertNotIn("my wheels", err.getvalue())
+        self.assertNotIn(str(spaced), err.getvalue())
+        self.fetcher.assert_not_called()
+
     def test_verbose_reports_selected_build_and_tag_on_stderr(self):
         extra = dict(self.releases["2"][0], filename="orchard-2-4-py2.py3-none-any.whl")
         self.releases["2"].append(extra)
