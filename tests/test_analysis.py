@@ -65,6 +65,32 @@ class AnalysisTests(unittest.TestCase):
             "dependency.conflict",
         )
 
+    def test_direct_url_pin_diagnostics(self):
+        path = build(
+            self.folder,
+            "1",
+            dependencies=(
+                "My-Tool @ https://example.org/my_tool-1.2.0-py3-none-any.whl",
+                "Optional-Tool @ https://example.org/opt-1.0.whl ; extra == 'dev'",
+            ),
+        )
+        matched = compare(path, path, pins=["my_tool==1.2.0"])
+        self.assertTrue(matched.needs_review)
+        self.assertEqual(
+            [(c.severity, c.kind, c.detail) for c in matched.changes],
+            [
+                (
+                    "review",
+                    "dependency.conflict",
+                    "My-Tool uses a direct URL, cannot verify 1.2.0",
+                )
+            ],
+        )
+        self.assertEqual(compare(path, path, pins=["unrelated==1.0"]).changes, ())
+        self.assertEqual(
+            compare(path, path, pins=["optional-tool==1.0"]).changes, ()
+        )
+
     def test_equivalent_pins(self):
         path = build(self.folder, "1", dependencies=("My-Lib>=2",))
         args = [
