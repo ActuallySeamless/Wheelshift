@@ -203,17 +203,14 @@ jobs:
 
 `if-no-files-found: warn` covers the other failure mode: if an input wheel is missing or a pattern matches nothing, the comparison never runs and no report is written. The upload step then warns instead of failing and masking the original input error, while the job still fails for the real reason. Downloading the `wheelshift-report` artifact needs no write access, so the job can keep read-only `permissions`.
 
-
-
-
 ## Scope
 
-- File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, provenance or signatures.
-- API inspection reads top-level definitions and aliases from `.py` files. It does not inspect classes, members, re-exports, native modules, or stubs, and does not prove compatibility.
-- Dependencies are compared as text; environments are not resolved.
-- Only `console_scripts` and `gui_scripts` are checked; other entry-point groups are ignored.
-- Wheelshift does not import, install or run the package being compared.
-- Results are guidance for review, not proof that an upgrade is compatible. Review changed signatures and platform-specific behavior before shipping.
+- File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or `RECORD`.
+- Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
+- Only console scripts, GUI scripts (`gui_scripts`), `Requires-Python` and `Requires-Dist` are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
+- Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
+- `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
+- Use trusted build artifacts. This tool does not validate every wheel field or guarantee compatibility.
 
 ## Contributors
 
