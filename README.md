@@ -123,8 +123,18 @@ from examples.demo import build
 from wheelshift import compare
 
 with TemporaryDirectory() as tmp:
-    before = build(Path(tmp), "1.0", commands="orchard = orchard.cli:main", gui_commands="orchard-gui = orchard.gui:main")
-    after = build(Path(tmp), "1.1", commands="orchard = orchard.cli:main", gui_commands="orchard-gui = orchard.app:main")
+    before = build(
+        Path(tmp),
+        "1.0",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.gui:main",
+    )
+    after = build(
+        Path(tmp),
+        "1.1",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.app:main",
+    )
     report = compare(before, after)
 
 for change in report.changes:
