@@ -83,6 +83,26 @@ class AnalysisTests(unittest.TestCase):
         new = "__all__ = build_exports()\n"
         self.assertEqual(self.inspect(old, new), [])
 
+    def test_all_skips_export_comparison_when_new_all_is_dynamic(self):
+        old = 'from helper import run\n__all__ = ["run"]\n'
+        cases = (
+            'from helper import run\n__all__ = list(("run",))\n',
+            'from helper import run\n__all__ = []\n__all__.append("run")\n',
+            'from helper import run\n__all__ = []\nif True:\n    __all__ = ["run"]\n',
+        )
+        for new in cases:
+            with self.subTest(new=new):
+                self.assertEqual(self.inspect(old, new), [])
+
+    def test_all_dynamic_new_still_reports_removed_definition(self):
+        old = 'def run(): pass\n__all__ = ["run"]\n'
+        new = '__all__ = list(("run",))\n'
+        changes = self.inspect(old, new)
+        self.assertEqual(
+            [(c.kind, c.detail) for c in changes],
+            [("api.removed", "app.py:run")],
+        )
+
     def test_constructor(self):
         self.assertTrue(
             self.inspect("class A:\n def __init__(self): pass", "class A: pass")

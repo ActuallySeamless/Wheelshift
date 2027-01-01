@@ -74,32 +74,50 @@ def _literal_all(node: ast.expr) -> set[str] | None:
     return names
 
 
+def _uses_all(node: ast.AST) -> bool:
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name) and child.id == "__all__":
+            return True
+        if isinstance(child, ast.Global) and "__all__" in child.names:
+            return True
+    return False
+
+
 def _exports(body: list[ast.stmt]) -> set[str] | None:
     exported: set[str] | None = None
     for node in body:
-        if isinstance(node, ast.Assign):
-            if any(
-                isinstance(target, ast.Name) and target.id == "__all__"
-                for target in node.targets
-            ):
-                exported = _literal_all(node.value)
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "__all__"
+            for target in node.targets
+        ):
+            if len(node.targets) != 1 or _uses_all(node.value):
+                return None
+            exported = _literal_all(node.value)
         elif (
             isinstance(node, ast.AnnAssign)
             and isinstance(node.target, ast.Name)
             and node.target.id == "__all__"
-            and node.value is not None
         ):
-            exported = _literal_all(node.value)
+            if node.value is not None:
+                if _uses_all(node.value):
+                    return None
+                exported = _literal_all(node.value)
         elif (
             isinstance(node, ast.AugAssign)
             and isinstance(node.target, ast.Name)
             and node.target.id == "__all__"
         ):
-            if exported is not None and isinstance(node.op, ast.Add):
+            if (
+                exported is not None
+                and isinstance(node.op, ast.Add)
+                and not _uses_all(node.value)
+            ):
                 added = _literal_all(node.value)
                 exported = exported | added if added is not None else None
             else:
                 exported = None
+        elif _uses_all(node):
+            return None
     return exported
 
 

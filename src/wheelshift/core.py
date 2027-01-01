@@ -178,12 +178,11 @@ def compare(
         if module in skipped:
             continue
         new_names = new.exports.get(module)
+        if new_names is None:
+            continue
         for name in names:
-            key = f"{module}:{name}"
-            if (new_names is not None and name not in new_names) or (
-                new_names is None and key not in new.api
-            ):
-                removed_exports.add(key)
+            if name not in new_names:
+                removed_exports.add(f"{module}:{name}")
     for key in sorted(old.api.keys() | removed_exports):
         if key.rsplit(":", 1)[0] in skipped:
             continue
