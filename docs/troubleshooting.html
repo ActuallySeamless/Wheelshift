@@ -76,13 +76,14 @@ python -m build --wheel --outdir dist-after/  path/to/new-checkout
 wheelshift dist-before/*.whl dist-after/*.whl --api</pre>
 <p>You can also load any two local <code>.whl</code> files up to 32 MiB directly in the <a href="index.html#try">browser comparison tool</a> under <strong>Local files</strong> without uploading them.</p>
 </section>
+
 <section id="api-skipped">
 <h2>Interpreting <code>api.skipped</code> in a release report</h2>
 <p>When you compare with <code>--api</code>, Wheelshift parses the public symbols of each <code>.py</code> module in both wheels. If a module cannot be inspected, its path is listed under <code>api.skipped</code> in the JSON report and the comparison gains a review-severity <code>api-skipped</code> change. For example, if the newer wheel contains a synthetic <code>demo/broken.py</code> whose entire contents are <code>def broken(:</code>, the CLI reports:</p>
-<pre>[review] api-skipped: Skipped demo/broken.py: invalid syntax (demo/broken.py, line 1)</pre>
+<pre>REVIEW api-skipped          Skipped demo/broken.py: invalid syntax (demo/broken.py, line 1)</pre>
 <p>and the JSON report contains <code>"api": {"skipped": ["demo/broken.py"], ...}</code> alongside a matching entry in <code>changes</code>. The exact message after the path comes from the parser, so it varies with the cause.</p>
 <p>A module is skipped when it does not parse as Python (for example a syntax error, or source nested deeply enough to hit the parser's recursion limit), when a single <code>.py</code> file is larger than the 2 MiB per-file inspection limit, or when the wheel's <code>.py</code> files together exceed the 32 MiB total inspection budget for that wheel. These limits keep a hostile or generated wheel from making the comparison read unbounded source; they are not a judgement about the module itself.</p>
-<p>Treat a skipped module as <strong>not compared</strong>, not as unchanged: symbols added to or removed from that module will not appear as <code>api-added</code> or <code>api-removed</code> changes, so an otherwise quiet report does not prove its public API stayed the same. Because the finding has review severity, it also counts toward a <code>--fail-on review</code> gate. Before approving the release, inspect the module by hand, or fix the cause (correct the syntax, or split a generated module that exceeds the size limits), rebuild the wheel, and rerun the comparison so the module is actually compared.</p>
+<p>Treat a skipped module as <strong>not compared</strong>, not as unchanged: symbols added to or removed from that module will not appear as <code>api-added</code> or <code>api-removed</code> changes, so an otherwise quiet report does not prove its public API stayed the same. Because the finding has review severity, it also fails a run that uses <code>--fail-on-review</code>. Before approving the release, inspect the module by hand, or fix the cause (correct the syntax, or split a generated module that exceeds the size limits), rebuild the wheel, and rerun the comparison so the module is actually compared.</p>
 </section>
 </main>
 </body>
