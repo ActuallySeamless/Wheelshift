@@ -203,11 +203,14 @@ jobs:
 
 `if-no-files-found: warn` covers the other failure mode: if an input wheel is missing or a pattern matches nothing, the comparison never runs and no report is written. The upload step then warns instead of failing and masking the original input error, while the job still fails for the real reason. Downloading the `wheelshift-report` artifact needs no write access, so the job can keep read-only `permissions`.
 
+
+
 ## Scope
 
-Wheelshift is deliberately narrow: it reads wheel metadata and file lists. It does not import your package, build wheels, check transitive dependency security, or approve releases. A `REVIEW` item means a human should look before publishing.
-
-See the [troubleshooting guide](https://actuallyseamless.github.io/Wheelshift/troubleshooting.html) when a release gate behaves unexpectedly. Questions and ideas are welcome in [Discussions](https://github.com/ActuallySeamless/Wheelshift/discussions). Report a security issue privately through the repository's **Security** tab rather than in a public issue.
+- Public API comes from top-level `.py` definitions and aliases. Classes, members, re-exports, native modules and `.pyi` stubs are not inspected; modules that cannot be read are listed in `api.skipped`.
+- Files are compared by path, size and ZIP CRC32; this is change detection, not proof of integrity or provenance. Wheelshift does not build packages, sign artifacts, or check a wheel's hash against PyPI.
+- Metadata comparison reads `METADATA` headers as text. It does not evaluate dependency markers, resolve versions, or install anything.
+- The browser comparison currently covers PyPI releases. Use the CLI for local or private wheels.
 
 ## Contributors
 
