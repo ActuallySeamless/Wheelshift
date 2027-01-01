@@ -205,12 +205,15 @@ jobs:
 
 
 
+
 ## Scope
 
-- Public API comes from top-level `.py` definitions and aliases. Classes, members, re-exports, native modules and `.pyi` stubs are not inspected; modules that cannot be read are listed in `api.skipped`.
-- Files are compared by path, size and ZIP CRC32; this is change detection, not proof of integrity or provenance. Wheelshift does not build packages, sign artifacts, or check a wheel's hash against PyPI.
-- Metadata comparison reads `METADATA` headers as text. It does not evaluate dependency markers, resolve versions, or install anything.
-- The browser comparison currently covers PyPI releases. Use the CLI for local or private wheels.
+- File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, provenance or signatures.
+- API inspection reads top-level definitions and aliases from `.py` files. It does not inspect classes, members, re-exports, native modules, or stubs, and does not prove compatibility.
+- Dependencies are compared as text; environments are not resolved.
+- Only `console_scripts` and `gui_scripts` are checked; other entry-point groups are ignored.
+- Wheelshift does not import, install or run the package being compared.
+- Results are guidance for review, not proof that an upgrade is compatible. Review changed signatures and platform-specific behavior before shipping.
 
 ## Contributors
 
