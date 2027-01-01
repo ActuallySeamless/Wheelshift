@@ -113,6 +113,19 @@ if report.needs_review:
 
 The [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json) covers comparison reports. JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
 
+## Reading the report from PowerShell
+
+On Windows, pipe `--json` into `ConvertFrom-Json` and filter the `changes` list. Quote the wheel paths, as below, so a directory containing spaces still works:
+
+```powershell
+$before = "C:\My Builds\orchard-1.0-py3-none-any.whl"
+$after = "C:\My Builds\orchard-1.1-py3-none-any.whl"
+$report = wheelshift "$before" "$after" --json | ConvertFrom-Json
+$report.changes | Where-Object { $_.severity -eq "review" } | Format-Table kind, detail -AutoSize
+```
+
+This lists only the review items, one row per change. If you also pass `--fail-on-review`, check `$LASTEXITCODE` afterwards: `1` means review items were found, not that the JSON was invalid.
+
 ## Scope
 
 - File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
