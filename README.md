@@ -176,29 +176,21 @@ This lists only the review items, one row per change. If you also pass `--fail-o
 
 ## Saving the report when the CI gate fails
 
-The action writes `wheelshift.html` before it exits with status 1 for review findings, but a later workflow step does not run after a failed step unless you ask for it. Add an upload step with `if: always()` so the report is still saved as a workflow artifact when the gate fails:
+In a job with read-only `contents` permission, add the following steps after building the baseline and candidate wheels. The action writes `wheelshift.html` before it exits with status 1 for review findings, but a later workflow step does not run after a failed step unless you ask for it. Add an upload step with `if: always()` so the report is still saved as a workflow artifact when the gate fails:
 
 ```yaml
-permissions:
-  contents: read
-
-jobs:
-  wheelshift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ActuallySeamless/Wheelshift@v0.4.1
-        with:
-          before: baseline/dist/*.whl
-          after: dist/*.whl
-          fail-on-review: 'true'
-      - name: Save the comparison report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: wheelshift-report
-          path: wheelshift.html
-          if-no-files-found: warn
+- uses: ActuallySeamless/Wheelshift@v0.4.1
+  with:
+    before: baseline/dist/*.whl
+    after: dist/*.whl
+    fail-on-review: 'true'
+- name: Save the comparison report
+  if: always()
+  uses: actions/upload-artifact@v7
+  with:
+    name: wheelshift-report
+    path: wheelshift.html
+    if-no-files-found: warn
 ```
 
 `if-no-files-found: warn` covers the other failure mode: if an input wheel is missing or a pattern matches nothing, the comparison never runs and no report is written. The upload step then warns instead of failing and masking the original input error, while the job still fails for the real reason. Downloading the `wheelshift-report` artifact needs no write access, so the job can keep read-only `permissions`.
@@ -209,9 +201,9 @@ jobs:
 - Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
 - Only console scripts, GUI scripts (`gui_scripts`), `Requires-Python` and `Requires-Dist` are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
 - Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
-- `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
+- `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. The next release also checks for removed re-exports when both modules declare a statically readable `__all__` list or tuple. Dynamic export lists, decorators, dynamic attributes and compiled extensions remain outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
 - Use trusted build artifacts. This tool does not validate every wheel field or guarantee compatibility.
 
 ## Contributors
 
-See the [contributors list](https://github.com/ActuallySeamless/Wheelshift/graphs/contributors) for credit and the [contribution guide](CONTRIBUTING.md) to get started.
+See the [contributors list](https://github.com/ActuallySeamless/Wheelshift/graphs/contributors) for credit and the [contribution guide](https://github.com/ActuallySeamless/Wheelshift/blob/main/CONTRIBUTING.md) to get started. Browse [open tasks](https://github.com/ActuallySeamless/Wheelshift/labels/help%20wanted).
