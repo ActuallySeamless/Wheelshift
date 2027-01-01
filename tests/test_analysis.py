@@ -109,7 +109,7 @@ class AnalysisTests(unittest.TestCase):
         old = build(self.folder, "1")
         new = build(self.folder, "2", files={"<script>evil()": "test"})
         output = html_report(compare(old, new))
-        self.assertIn("&lt;script&gt;evil()", output)      
+        self.assertIn("&lt;script&gt;evil()", output)
         self.assertNotIn("<script>evil()", output)
         self.assertIn("download-csv", output)
 
