@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.4.1
+
+- Standalone HTML reports now explain whether a comparison found no changes or filters hid every result. Reset filters to see the full list again.
+- Copy a local CLI command from the [browser guide](https://actuallyseamless.github.io/Wheelshift/#try). The command uses placeholders to keep your filenames private.
+- Try the new examples for GUI launchers, PowerShell, separate diagnostic logs and JSON schema validation. The guide also explains why payload size and download size can differ.
+- Expanded tests cover history selection, pagination, input preservation, hard links and local filenames containing spaces.
+
+Thanks to [Wareeday](https://github.com/ActuallySeamless/Wheelshift/pull/31), [Hongchen11](https://github.com/ActuallySeamless/Wheelshift/pull/54), [Michelle632](https://github.com/ActuallySeamless/Wheelshift/pull/53), [jamalstingray](https://github.com/ActuallySeamless/Wheelshift/pull/56), [4onv](https://github.com/ActuallySeamless/Wheelshift/pull/64) and [wuqi296441342](https://github.com/ActuallySeamless/Wheelshift/pull/67) for the contributions in this release.
+
 ## 0.4.0
 
 - Review GUI launcher changes separately from console commands. Removed or retargeted GUI launchers trigger review. New ones are informational.

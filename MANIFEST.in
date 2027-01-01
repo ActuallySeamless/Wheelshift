@@ -1,2 +1,3 @@
 include docs/schemas/report.v1.schema.json tests/fixtures/*.json CHANGELOG.md
+include docs/index.html docs/app.mjs docs/compare.css docs/wheels.mjs
 include CONTRIBUTING.md ROADMAP.md examples/demo.py

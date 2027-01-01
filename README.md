@@ -107,7 +107,7 @@ Review items include removed files, removed or retargeted console and GUI entry 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.4.0
+- uses: ActuallySeamless/Wheelshift@v0.4.1
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
@@ -158,16 +158,17 @@ for change in report.changes:
     print(change.severity, change.kind, change.detail)
 ```
 
-The retargeted launcher is reported as a `gui_command.changed` review item, the same kind the CLI prints for a changed console command. Because it is a review item, adding `--fail-on-review` to the equivalent CLI comparison exits with status 1, so a release pipeline can stop when a GUI launcher moves.
+The retargeted launcher produces a `gui_command.changed` review item. A changed console command would produce `command.changed` instead. Because it is a review item, adding `--fail-on-review` to the equivalent CLI comparison exits with status 1, so a release pipeline can stop when a GUI launcher moves.
 
 ## Reading the report from PowerShell
 
-On Windows, pipe `--json` into `ConvertFrom-Json` and filter the `changes` list. Quote the wheel paths, as below, so a directory containing spaces still works:
+After running `python examples/demo.py`, substitute the paths to your demo wheels below. PowerShell can print the project name and filter the JSON report to review items. Quoted paths work with spaces.
 
 ```powershell
 $before = "C:\My Builds\orchard-1.0-py3-none-any.whl"
 $after = "C:\My Builds\orchard-1.1-py3-none-any.whl"
 $report = wheelshift "$before" "$after" --json | ConvertFrom-Json
+$report.project
 $report.changes | Where-Object { $_.severity -eq "review" } | Format-Table kind, detail -AutoSize
 ```
 

@@ -24,7 +24,7 @@ Keep authorship on commits and preserve co-author trailers when squashing. The R
 
 ## Checking a report against the v1 JSON schema
 
-The JSON report format is described by `docs/schemas/report.v1.schema.json`. Wheelshift itself has no runtime dependencies, so validation is optional and only needs a development install of `jsonschema`:
+The JSON report format is described by `docs/schemas/report.v1.schema.json`. Wheelshift uses `packaging` at runtime. To validate reports during development, install the optional `jsonschema` package.
 
 ```sh
 python -m pip install jsonschema
@@ -57,5 +57,3 @@ try:
 except ValidationError as error:
     print("invalid severity rejected:", error.message)
 ```
-
-

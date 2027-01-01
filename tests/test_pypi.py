@@ -157,7 +157,6 @@ class PyPITests(unittest.TestCase):
             compare_pypi("orchard", "1", "2")
         self.assertEqual(len(history("orchard")), 1)
 
-
     def test_history_ignores_prereleases_and_yanked_files_together(self):
         # A newer release candidate (3rc1) and a withdrawn stable release (3)
         # must not displace the two usable stable wheels, and no wheel bytes
