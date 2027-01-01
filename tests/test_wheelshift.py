@@ -6,7 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from examples.demo import build
 from wheelshift import compare
@@ -32,6 +32,46 @@ class WheelTests(unittest.TestCase):
         self.assertEqual(report.size_delta, 0)
         self.assertEqual(report.changes[0].kind, "file.changed")
         self.assertEqual(self.run_cli("--fail-on-review")[0], 0)
+
+    def test_metadata_changes_excluded_from_payload_size_delta(self):
+        payload = b"def harvest():\n    return 1\n"
+        before = self.folder / "orchard-1.0-py3-none-any.whl"
+        after = self.folder / "orchard-1.1-py3-none-any.whl"
+        with ZipFile(before, "w", compression=ZIP_STORED) as archive:
+            archive.writestr(
+                "orchard-1.0.dist-info/METADATA",
+                "Metadata-Version: 2.1\nName: orchard\nVersion: 1.0\nSummary: Short\n",
+            )
+            archive.writestr("orchard/lib.py", payload)
+        with ZipFile(after, "w", compression=ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "orchard-1.1.dist-info/METADATA",
+                "Metadata-Version: 2.1\nName: orchard\nVersion: 1.1\n"
+                f"Summary: {'Longer untracked summary text ' * 40}\n",
+            )
+            archive.writestr("orchard-1.1.dist-info/LICENSE", "Apache-2.0\n" * 100)
+            archive.writestr("orchard/lib.py", payload)
+
+        report = compare(before, after)
+        self.assertEqual(report.size_delta, 0)
+        self.assertEqual(report.changes, ())
+        self.assertFalse(report.needs_review)
+
+        grown_payload = payload + b"# extra 12!\n"
+        with ZipFile(after, "w", compression=ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "orchard-1.1.dist-info/METADATA",
+                "Metadata-Version: 2.1\nName: orchard\nVersion: 1.1\n"
+                f"Summary: {'Longer untracked summary text ' * 40}\n",
+            )
+            archive.writestr("orchard/lib.py", grown_payload)
+
+        control = compare(before, after)
+        self.assertEqual(control.size_delta, len(grown_payload) - len(payload))
+        self.assertEqual(
+            [(c.kind, c.detail) for c in control.changes],
+            [("file.changed", "orchard/lib.py")],
+        )
 
     def test_version_noise(self):
         for version in ("1", "2"):
