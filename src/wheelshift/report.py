@@ -59,10 +59,7 @@ function filter(){{
  const count=visible+' of {total} changes shown.';
  document.querySelector('footer').textContent=visible ? count : count+' {empty}';
 }}
-query.oninput=level.onchange=filter; function visibleRows(){{return [...document.querySelectorAll('tbody tr')].filter(r=>!r.hidden).map(r=>[...r.cells].map(c=>c.textContent))}} function save(name,type,text){{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{{type}}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),0)}} const csvCell=v=>'"'+v.replaceAll('"','""')+'"'; document.getElementById('download-csv').onclick=()=>{{const rows=[['Level','Change','Detail'],...visibleRows()];save('wheelshift-comparison.csv','text/csv',rows.map(r=>r.map(csvCell).join(',')).join('
-')+'
-')}}; document.getElementById('download-json').onclick=()=>{{const rows=visibleRows().map(([level,change,detail])=>({{level,change,detail}}));save('wheelshift-comparison.json','application/json',JSON.stringify(rows,null,2)+'
-')}};
+query.oninput=level.onchange=filter; function visibleRows(){{return [...document.querySelectorAll('tbody tr')].filter(r=>!r.hidden).map(r=>[...r.cells].map(c=>c.textContent))}} function save(name,type,text){{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{{type}}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),0)}} const csvCell=v=>'"'+v.replaceAll('"','""')+'"'; document.getElementById('download-csv').onclick=()=>{{const rows=[['Level','Change','Detail'],...visibleRows()];save('wheelshift-comparison.csv','text/csv',rows.map(r=>r.map(csvCell).join(',')).join(String.fromCharCode(10))+String.fromCharCode(10))}}; document.getElementById('download-json').onclick=()=>{{const rows=visibleRows().map(([level,change,detail])=>({{level,change,detail}}));save('wheelshift-comparison.json','application/json',JSON.stringify(rows,null,2)+String.fromCharCode(10))}};
 reset.onclick=()=>{{query.value='';level.value='';filter();query.focus();}};
 filter();
 </script></html>"""
