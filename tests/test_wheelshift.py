@@ -121,6 +121,24 @@ class WheelTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         self.assertIn("gui_command:", out)
 
+    def test_gui_launcher_review_with_same_named_console_command(self):
+        command = "orchard = cli:main"
+        launcher = "orchard = gui:main"
+        for before, after, kind, severity, expected_code in (
+            (launcher, "", "gui_command.removed", "review", 1),
+            ("", launcher, "gui_command.added", "info", 0),
+        ):
+            with self.subTest(kind=kind):
+                build(self.folder, "1", commands=command, gui_commands=before)
+                build(self.folder, "2", commands=command, gui_commands=after)
+
+                code, out, err = self.run_cli("--json", "--fail-on-review")
+                self.assertEqual((code, err), (expected_code, ""))
+                self.assertEqual(
+                    json.loads(out)["changes"],
+                    [{"severity": severity, "kind": kind, "detail": "orchard"}],
+                )
+
     def test_different_projects(self):
         with self.assertRaisesRegex(ValueError, "different projects"):
             compare(self.old, build(self.folder, "3", name="another"))
