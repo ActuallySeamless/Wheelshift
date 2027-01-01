@@ -128,35 +128,44 @@ function normalizeMarker(marker) {
  */
 export function normalizeDependency(line) {
   const trimmed = line.trim();
+  const directUrl = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[\s*([^\]]*?)\s*\])?\s*@\s*(\S+)([\s\S]*)$/.exec(trimmed);
+  if (directUrl) {
+    const name = directUrl[1];
+    const extras = directUrl[2] !== undefined ? `[${directUrl[2].replace(/\s*,\s*/g, ",")}]` : "";
+    const url = directUrl[3];
+    const rest = directUrl[4].trim();
+    let rawMarker = "";
+    if (rest) {
+      if (!rest.startsWith(";")) return trimmed;
+      rawMarker = rest.slice(1);
+      if (!rawMarker.trim()) return trimmed;
+    }
+    const normalizedHead = `${name}${extras} @ ${url}`;
+    const marker = rawMarker ? normalizeMarker(rawMarker) : "";
+    return marker ? `${normalizedHead}; ${marker}` : normalizedHead;
+  }
   const [rawHead, rawMarker] = splitMarker(trimmed);
   const head = rawHead.trim();
   let normalizedHead;
-  const at = head.indexOf("@");
-  if (at !== -1) {
-    const left = head.slice(0, at).trim().replace(/\s*\[\s*([^\]]*?)\s*\]/, (_, e) => `[${e.replace(/\s*,\s*/g, ",")}]`);
-    const url = head.slice(at + 1).trim();
-    normalizedHead = `${left} @ ${url}`;
+  const match = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[\s*([^\]]*?)\s*\])?\s*(.*)$/.exec(head);
+  if (!match) {
+    normalizedHead = head.replace(/\s+/g, " ");
   } else {
-    const match = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[\s*([^\]]*?)\s*\])?\s*(.*)$/.exec(head);
-    if (!match) {
-      normalizedHead = head.replace(/\s+/g, " ");
-    } else {
-      const name = match[1];
-      const extras = match[2] !== undefined ? `[${match[2].replace(/\s*,\s*/g, ",")}]` : "";
-      let spec = match[3].trim();
-      if (spec.startsWith("(") && spec.endsWith(")") && !spec.slice(1, -1).includes("(") && !spec.slice(1, -1).includes(")")) {
-        spec = spec.slice(1, -1).trim();
-      }
-      if (spec) {
-        const clauses = spec.split(",").map(part => part.trim()).filter(Boolean);
-        if (clauses.length > 0 && clauses.every(part => SPEC_CLAUSE.test(part))) {
-          spec = clauses.map(part => part.replace(/\s+/g, "")).sort().join(",");
-        } else {
-          spec = spec.replace(/\s+/g, " ");
-        }
-      }
-      normalizedHead = `${name}${extras}${spec}`;
+    const name = match[1];
+    const extras = match[2] !== undefined ? `[${match[2].replace(/\s*,\s*/g, ",")}]` : "";
+    let spec = match[3].trim();
+    if (spec.startsWith("(") && spec.endsWith(")") && !spec.slice(1, -1).includes("(") && !spec.slice(1, -1).includes(")")) {
+      spec = spec.slice(1, -1).trim();
     }
+    if (spec) {
+      const clauses = spec.split(",").map(part => part.trim()).filter(Boolean);
+      if (clauses.length > 0 && clauses.every(part => SPEC_CLAUSE.test(part))) {
+        spec = clauses.map(part => part.replace(/\s+/g, "")).sort().join(",");
+      } else {
+        spec = spec.replace(/\s+/g, " ");
+      }
+    }
+    normalizedHead = `${name}${extras}${spec}`;
   }
   const marker = rawMarker ? normalizeMarker(rawMarker) : "";
   return marker ? `${normalizedHead}; ${marker}` : normalizedHead;

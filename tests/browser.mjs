@@ -51,6 +51,21 @@ assert.equal(normalizeDependency("requests (<3, >=2)"), normalizeDependency("req
 assert.equal(normalizeDependency("click[extra, dev] >= 8.0 ; python_version < '3.12'"), normalizeDependency("click[extra,dev]>=8.0; python_version<'3.12'"));
 assert.notEqual(normalizeDependency('pkg; platform_release == "foo  bar"'), normalizeDependency('pkg; platform_release == "foo bar"'));
 assert.notEqual(normalizeDependency("pkg @ https://example.com/pkg-(1).whl"), normalizeDependency("pkg @ https://example.com/pkg-1.whl"));
+assert.notEqual(normalizeDependency("pkg @ https://example.org/pkg.whl;"), normalizeDependency("pkg @ https://example.org/pkg.whl"));
+assert.equal(
+  normalizeDependency("pkg @ https://example.org/pkg.whl;v=1 ; python_version < '3.12'"),
+  normalizeDependency("pkg @ https://example.org/pkg.whl;v=1 ; python_version<'3.12'"),
+);
+assert.deepEqual(
+  diff(
+    {name:"orchard", version:"1.0", python:">=3.10", files:new Map(), size:0, deps:new Set(["pkg @ https://example.org/pkg.whl;"])},
+    {name:"orchard", version:"1.1", python:">=3.10", files:new Map(), size:0, deps:new Set(["pkg @ https://example.org/pkg.whl"])},
+  ),
+  [
+    ["Requirement removed", "pkg @ https://example.org/pkg.whl;"],
+    ["Requirement added", "pkg @ https://example.org/pkg.whl"],
+  ],
+);
 
 const base = {name:"orchard", version:"1.0", python:">=3.10", files:new Map(), size:0};
 assert.deepEqual(
