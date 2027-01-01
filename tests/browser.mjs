@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {readWheel,diff} from "../docs/wheels.mjs";
-import {paginate,formatCount} from "../docs/app.mjs";
+import {comparisonExport,paginate,formatCount} from "../docs/app.mjs";
 const load=async v=>readWheel(await new Blob([await readFile("examples/orchard-"+v+"-py3-none-any.whl")]).arrayBuffer());
 const a=await load("1.0"), b=await load("1.1");
 assert.equal(b.size-a.size,3);
@@ -45,4 +45,20 @@ for (const requested of [3, 4]) {
 // Filtering to a smaller set clamps back to page 1.
 const filtered = paginate(rows301.filter(([, d]) => d === "f300.py"), 2);
 assert.deepEqual([filtered.page, filtered.pages, filtered.start, filtered.end, filtered.slice.length], [1, 1, 1, 1, 1]);
+
+// Export keeps every row even when a filter and pagination hide most of them.
+{
+  const rows=Array.from({length:350},(_,i)=>["info","file.added","file"+i+".py"]);
+  rows[349]=["review","file.removed","gone.py"];
+  const filtered=rows.filter(row=>row[2].includes("gone"));
+  assert.equal(filtered.length,1);
+  assert.equal(paginate(rows,2).slice.length,50);
+  const exported=comparisonExport({name:"demo",version:"1.0",size:100},{name:"demo",version:"2.0",size:175},rows);
+  assert.equal(exported.project,"demo");
+  assert.equal(exported.before.version,"1.0");
+  assert.equal(exported.after.version,"2.0");
+  assert.equal(exported.size_delta,75);
+  assert.equal(exported.changes.length,350);
+  assert.deepEqual(exported.changes[349],{severity:"review",kind:"file.removed",detail:"gone.py"});
+}
 console.log("Browser wheel checks passed");

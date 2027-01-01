@@ -55,7 +55,7 @@ orchard  1.0 → 1.1   (+3 B)
 </form>
 <p id="status" role="status"></p>
 <div id="results" hidden><input id="search" type="search" aria-label="Filter changes" placeholder="Filter changes by filename or requirement">
-<p id="count" aria-live="polite"></p>
+<p id="count" aria-live="polite"></p><button type="button" id="exportJson">Export all results as JSON (including filtered-out rows)</button>
 <table><thead><tr><th>Change</th><th>Detail</th></tr></thead><tbody id="changes"></tbody></table>
 <nav id="pager" aria-label="Comparison results pages" hidden><button type="button" id="prevPage">Previous</button><span id="pageInfo" aria-live="polite"></span><button type="button" id="nextPage">Next</button></nav></div>
 <p>The browser compares file sizes and CRCs, raw dependency lines and Python requirements. Formatting alone can change a line. Use the CLI for parsed requirements, commands and API signatures.</p></section>
