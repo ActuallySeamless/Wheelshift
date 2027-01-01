@@ -129,6 +129,33 @@ class PyPITests(unittest.TestCase):
             compare_pypi("orchard", "1", "2")
         self.assertEqual(len(history("orchard")), 1)
 
+
+    def test_history_ignores_prereleases_and_yanked_files_together(self):
+        # A newer release candidate (3rc1) and a withdrawn stable release (3)
+        # must not displace the two usable stable wheels, and no wheel bytes
+        # may be fetched while building the history.
+        stable = self.releases["2"][0]
+        yanked = dict(
+            stable,
+            filename="orchard-3-py3-none-any.whl",
+            url="https://files.pythonhosted.org/orchard-3-py3-none-any.whl",
+            yanked=True,
+        )
+        self.releases["3"] = [yanked]
+        self.fetcher.reset_mock()
+
+        rows = history("orchard", limit=2)
+        self.assertEqual([row["version"] for row in rows], ["1", "2"])
+        self.assertEqual(
+            [row["filename"] for row in rows],
+            [self.releases["1"][0]["filename"], stable["filename"]],
+        )
+        self.assertEqual(self.fetcher.call_count, 1)
+        self.assertEqual(
+            self.fetcher.call_args_list[0].args,
+            ("https://pypi.org/pypi/orchard/json", 32 * 1024 * 1024),
+        )
+
     def test_bad_name(self):
         with self.assertRaises(ValueError):
             _index("../bad")
