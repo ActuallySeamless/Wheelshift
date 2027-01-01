@@ -39,8 +39,12 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, ValidationError
 
-schema = json.loads(Path("docs/schemas/report.v1.schema.json").read_text(encoding="utf-8"))
-report = json.loads(Path("tests/fixtures/report-changed.json").read_text(encoding="utf-8"))
+schema = json.loads(
+    Path("docs/schemas/report.v1.schema.json").read_text(encoding="utf-8")
+)
+report = json.loads(
+    Path("tests/fixtures/report-changed.json").read_text(encoding="utf-8")
+)
 validator = Draft202012Validator(schema)
 
 validator.validate(report)
