@@ -61,11 +61,31 @@ if (typeof document !== "undefined") {
     const local=byId("local").checked;
     byId("remoteFields").hidden=byId("remoteFields").disabled=local;
     byId("files").hidden=byId("files").disabled=!local;
+    byId("localCommand").hidden=!local;
+    byId("copyStatus").textContent="";
     results.hidden=true;
     status.textContent="";
   }
   byId("source").addEventListener("change",switchMode);
   switchMode();
+  byId("copyLocal").addEventListener("click",async()=>{
+    const feedback=byId("copyStatus");
+    const code=byId("localCli");
+    const command=code.textContent.trim();
+    if(navigator.clipboard?.writeText){
+      try{
+        await navigator.clipboard.writeText(command);
+        feedback.textContent="Copied. Replace the placeholder paths with your local wheels.";
+        return;
+      }catch{}
+    }
+    const range=document.createRange();
+    range.selectNodeContents(code);
+    const selection=window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    feedback.textContent="The command is selected. Press Ctrl+C, or Cmd+C on macOS, to copy it.";
+  });
   async function localFile(input) {
     const file=byId(input).files[0];
     if(!file || file.size>33554432) throw Error("Choose a wheel up to 32 MiB.");
