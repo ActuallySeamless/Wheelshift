@@ -87,9 +87,7 @@ class AnalysisTests(unittest.TestCase):
             ],
         )
         self.assertEqual(compare(path, path, pins=["unrelated==1.0"]).changes, ())
-        self.assertEqual(
-            compare(path, path, pins=["optional-tool==1.0"]).changes, ()
-        )
+        self.assertEqual(compare(path, path, pins=["optional-tool==1.0"]).changes, ())
 
     def test_equivalent_pins(self):
         path = build(self.folder, "1", dependencies=("My-Lib>=2",))
