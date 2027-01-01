@@ -130,6 +130,36 @@ if report.needs_review:
 
 The [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json) covers comparison reports. JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
 
+GUI launchers (`gui_scripts`) are compared too. Run from a repository checkout, this builds two tiny wheels with the same console command whose only difference is the GUI entry point target, then prints the resulting change:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from examples.demo import build
+
+from wheelshift import compare
+
+with TemporaryDirectory() as tmp:
+    before = build(
+        Path(tmp),
+        "1.0",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.gui:main",
+    )
+    after = build(
+        Path(tmp),
+        "1.1",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.app:main",
+    )
+    report = compare(before, after)
+
+for change in report.changes:
+    print(change.severity, change.kind, change.detail)
+```
+
+The retargeted launcher is reported as a `gui_command.changed` review item, the same kind the CLI prints for a changed console command. Because it is a review item, adding `--fail-on-review` to the equivalent CLI comparison exits with status 1, so a release pipeline can stop when a GUI launcher moves.
+
 ## Scope
 
 - File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
