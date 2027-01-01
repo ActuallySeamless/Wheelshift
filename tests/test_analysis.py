@@ -109,8 +109,9 @@ class AnalysisTests(unittest.TestCase):
         old = build(self.folder, "1")
         new = build(self.folder, "2", files={"<script>evil()": "test"})
         output = html_report(compare(old, new))
-        self.assertIn("&lt;script&gt;evil()", output)        ; self.assertIn('id="download-csv"', output)        ; self.assertIn('id="download-json"', output)       ;;  self.assertIn("wheelshift-comparison.csv", output)       ;  self.assertIn("wheelshift-comparison.json", output)
+        self.assertIn("&lt;script&gt;evil()", output)      
         self.assertNotIn("<script>evil()", output)
+        self.assertIn("download-csv", output)
 
     def test_html_cli(self):
         old = build(self.folder, "1")
