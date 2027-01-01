@@ -62,7 +62,7 @@ orchard  1.0 → 1.1   (+3 B)
 <p id="count" aria-live="polite"></p>
 <table><thead><tr><th>Change</th><th>Detail</th></tr></thead><tbody id="changes"></tbody></table>
 <nav id="pager" aria-label="Comparison results pages" hidden><button type="button" id="prevPage">Previous</button><span id="pageInfo" aria-live="polite"></span><button type="button" id="nextPage">Next</button></nav></div>
-<p>The browser compares file sizes and CRCs, raw dependency lines and Python requirements. Formatting alone can change a line. Use the CLI for parsed requirements, commands and API signatures.</p></section>
+<p>The browser compares file sizes and CRCs, Python requirements, and dependencies with conservative normalization for whitespace and legacy specifier parentheses (preserving quoted marker strings, direct URLs, and raw lines in the table). Use the CLI for full parsed requirements, commands and API signatures.</p></section>
 <section id="start"><h2>Compare releases from the terminal</h2>
 <pre>python -m pip install --upgrade wheelshift
 wheelshift compare requests 2.31.0 2.32.3 --api --advice

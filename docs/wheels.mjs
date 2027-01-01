@@ -77,12 +77,113 @@ export async function readWheel(buffer) {
   return {name:normalize(values("name")[0]), version:values("version")[0], python:values("requires-python")[0] || "unspecified", deps:new Set(values("requires-dist")), files, size};
 }
 
+const SPEC_CLAUSE = /^(?:===|~=|==|!=|<=|>=|<|>)\s*[^\s,;()]+$/;
+
+function splitMarker(line) {
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === ";") {
+      return [line.slice(0, i), line.slice(i + 1)];
+    }
+  }
+  return [line, ""];
+}
+
+function normalizeMarker(marker) {
+  const parts = [];
+  let i = 0;
+  while (i < marker.length) {
+    const ch = marker[i];
+    if (ch === "'" || ch === '"') {
+      let j = i + 1;
+      while (j < marker.length && marker[j] !== ch) j++;
+      if (j < marker.length) j++;
+      parts.push(marker.slice(i, j));
+      i = j;
+    } else {
+      let j = i;
+      while (j < marker.length && marker[j] !== "'" && marker[j] !== '"') j++;
+      const chunk = marker
+        .slice(i, j)
+        .replace(/\s+/g, " ")
+        .replace(/\s*(===|~=|==|!=|<=|>=|<|>)\s*/g, " $1 ")
+        .replace(/\(\s+/g, "(")
+        .replace(/\s+\)/g, ")");
+      parts.push(chunk);
+      i = j;
+    }
+  }
+  return parts.join("").replace(/^\s+|\s+$/g, "");
+}
+
+/**
+ * Conservatively normalize whitespace and legacy specifier parentheses in a
+ * Requires-Dist line while preserving quoted marker strings and direct URLs.
+ * Callers should still display the raw line to reviewers.
+ */
+export function normalizeDependency(line) {
+  const trimmed = line.trim();
+  const directUrl = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[\s*([^\]]*?)\s*\])?\s*@\s*(\S+)([\s\S]*)$/.exec(trimmed);
+  if (directUrl) {
+    const name = directUrl[1];
+    const extras = directUrl[2] !== undefined ? `[${directUrl[2].replace(/\s*,\s*/g, ",")}]` : "";
+    const url = directUrl[3];
+    const rest = directUrl[4].trim();
+    let rawMarker = "";
+    if (rest) {
+      if (!rest.startsWith(";")) return trimmed;
+      rawMarker = rest.slice(1);
+      if (!rawMarker.trim()) return trimmed;
+    }
+    const normalizedHead = `${name}${extras} @ ${url}`;
+    const marker = rawMarker ? normalizeMarker(rawMarker) : "";
+    return marker ? `${normalizedHead}; ${marker}` : normalizedHead;
+  }
+  const [rawHead, rawMarker] = splitMarker(trimmed);
+  const head = rawHead.trim();
+  let normalizedHead;
+  const match = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[\s*([^\]]*?)\s*\])?\s*(.*)$/.exec(head);
+  if (!match) {
+    normalizedHead = head.replace(/\s+/g, " ");
+  } else {
+    const name = match[1];
+    const extras = match[2] !== undefined ? `[${match[2].replace(/\s*,\s*/g, ",")}]` : "";
+    let spec = match[3].trim();
+    if (spec.startsWith("(") && spec.endsWith(")") && !spec.slice(1, -1).includes("(") && !spec.slice(1, -1).includes(")")) {
+      spec = spec.slice(1, -1).trim();
+    }
+    if (spec) {
+      const clauses = spec.split(",").map(part => part.trim()).filter(Boolean);
+      if (clauses.length > 0 && clauses.every(part => SPEC_CLAUSE.test(part))) {
+        spec = clauses.map(part => part.replace(/\s+/g, "")).sort().join(",");
+      } else {
+        spec = spec.replace(/\s+/g, " ");
+      }
+    }
+    normalizedHead = `${name}${extras}${spec}`;
+  }
+  const marker = rawMarker ? normalizeMarker(rawMarker) : "";
+  return marker ? `${normalizedHead}; ${marker}` : normalizedHead;
+}
+
+function dependencyMap(deps) {
+  const map = new Map();
+  for (const dep of deps) map.set(normalizeDependency(dep), dep);
+  return map;
+}
+
 export function diff(a,b) {
   if (a.name!==b.name) throw Error("Choose two wheels from the same project.");
   const rows=[];
   if (a.python!==b.python) rows.push(["Python changed",a.python+" → "+b.python]);
-  for(const dep of a.deps) if(!b.deps.has(dep)) rows.push(["Requirement removed",dep]);
-  for(const dep of b.deps) if(!a.deps.has(dep)) rows.push(["Requirement added",dep]);
+  const oldDeps = dependencyMap(a.deps), newDeps = dependencyMap(b.deps);
+  for(const [key,raw] of oldDeps) if(!newDeps.has(key)) rows.push(["Requirement removed",raw]);
+  for(const [key,raw] of newDeps) if(!oldDeps.has(key)) rows.push(["Requirement added",raw]);
   for(const [path,value] of a.files) {
     if (!b.files.has(path)) rows.push(["File removed",path]);
     else if (b.files.get(path)!==value) rows.push(["File changed",path]);
