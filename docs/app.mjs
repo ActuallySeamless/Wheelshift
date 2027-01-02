@@ -19,7 +19,7 @@ export function paginate(items, page = 1, pageSize = PAGE_SIZE) {
 }
 
 export function comparisonExport(before,after,rows) {
-  return {project:before.name,before:{version:before.version,size:before.size},after:{version:after.version,size:after.size},size_delta:after.size-before.size,changes:rows.map(([severity,kind,detail])=>({severity,kind,detail}))};
+  return {project:before.name,before:{version:before.version,size:before.size},after:{version:after.version,size:after.size},size_delta:after.size-before.size,changes:rows.map(([kind,detail])=>({kind,detail}))};
 }
 export function formatCount(view) {
   if (!view.total) return "Showing 0 of 0 matches";
