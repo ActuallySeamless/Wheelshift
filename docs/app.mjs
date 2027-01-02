@@ -59,15 +59,15 @@ if (typeof document !== "undefined") {
   }
 
   byId("exportJson")?.addEventListener("click",() => {
-  if(!comparison) return;
-  const url=URL.createObjectURL(new Blob([JSON.stringify(comparison,null,2)+"\n"],{type:"application/json"}));
-  const link=document.createElement("a");
-  link.href=url;
-  link.download=`${comparison.project}-${comparison.before.version}-to-${comparison.after.version}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-});
-byId("search").addEventListener("input", () => { page=1; render(); });
+    if(!comparison) return;
+    const url=URL.createObjectURL(new Blob([JSON.stringify(comparison,null,2)+"\n"],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;
+    link.download=`${comparison.project}-${comparison.before.version}-to-${comparison.after.version}.json`;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 0);
+  });
+  byId("search").addEventListener("input", () => { page=1; render(); });
   byId("clearFilter")?.addEventListener("click", () => { byId("search").value = ""; page = 1; render(); byId("search").focus(); });
   byId("prevPage")?.addEventListener("click", () => { if (page > 1) { page--; render(); } });
   byId("nextPage")?.addEventListener("click", () => { page++; render(); });

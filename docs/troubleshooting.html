@@ -79,11 +79,12 @@ wheelshift dist-before/*.whl dist-after/*.whl --api</pre>
 
 <section id="api-skipped">
 <h2>Interpreting <code>api.skipped</code> in a release report</h2>
-<p>When you compare with <code>--api</code>, Wheelshift parses the public symbols of each <code>.py</code> module in both wheels. If a module cannot be inspected, its path is listed under <code>api.skipped</code> in the JSON report and the comparison gains a review-severity <code>api-skipped</code> change. For example, if the newer wheel contains a synthetic <code>demo/broken.py</code> whose entire contents are <code>def broken(:</code>, the CLI reports:</p>
-<pre>REVIEW  api.skipped  demo/broken.py</pre>
-<p>and the JSON report contains an entry in <code>changes</code>: <code>{"severity": "review", "kind": "api.skipped", "detail": "demo/broken.py"}</code>. There is no separate <code>api</code> object or parser message.</p>
-<p>A module is skipped when it does not parse as Python with the interpreter running Wheelshift (so a newer interpreter can help if the wheel uses newer Python syntax) (for example a syntax error, or source nested deeply enough to hit the parser's recursion limit), when a single <code>.py</code> file is larger than the 2 MiB per-file inspection limit, or when the wheel's <code>.py</code> files together exceed the 32 MiB total inspection budget for that wheel. These limits keep a hostile or generated wheel from making the comparison read unbounded source; they are not a judgement about the module itself.</p>
-<p>Treat a skipped module as <strong>not compared</strong>, not as unchanged: symbols added to or removed from that module will not appear as API changes, so an otherwise quiet report does not prove its public API stayed the same. Because the finding has review severity, it also fails a run that uses <code>--fail-on-review</code>. Before approving the release, inspect the module by hand, or fix the cause (correct the syntax, or split a generated module that exceeds the size limits), rebuild the wheel, and rerun the comparison so the module is actually compared.</p>
+<p>When you use <code>--api</code>, Wheelshift reports <code>api.skipped</code> for any Python module it cannot inspect. For example, if <code>demo/broken.py</code> contains only <code>def broken(:</code>, the CLI includes this line.</p>
+<pre>REVIEW  api.skipped           demo/broken.py</pre>
+<p>The JSON report includes the same finding in <code>changes</code>.</p>
+<pre>{"severity": "review", "kind": "api.skipped", "detail": "demo/broken.py"}</pre>
+<p>Check the source for syntax errors or deeply nested expressions. If the module uses Python syntax newer than the interpreter running Wheelshift, try again with a newer interpreter. Wheelshift also skips files that exceed the 2 MiB per-file limit or the remaining portion of the 32 MiB source inspection budget per wheel.</p>
+<p>A skipped module may still contain API changes. Inspect it manually or resolve the cause and rerun the comparison. With <code>--fail-on-review</code>, this finding causes exit status 1.</p>
 </section>
 </main>
 </body>

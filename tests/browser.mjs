@@ -53,13 +53,15 @@ assert.deepEqual([filtered.page, filtered.pages, filtered.start, filtered.end, f
   const filtered=rows.filter(row=>row[1].includes("gone"));
   assert.equal(filtered.length,1);
   assert.equal(paginate(rows,2).slice.length,50);
-  const exported=comparisonExport({name:"demo",version:"1.0",size:100},{name:"demo",version:"2.0",size:175},diff(a,b));
+  const exported=comparisonExport({name:"demo",version:"1.0",size:100},{name:"demo",version:"2.0",size:175},rows);
   assert.equal(exported.project,"demo");
   assert.equal(exported.before.version,"1.0");
   assert.equal(exported.after.version,"2.0");
   assert.equal(exported.size_delta,75);
-  assert.equal(exported.changes.length,4);
-  assert.deepEqual(exported.changes,diff(a,b).map(([kind,detail])=>({kind,detail})));
+  assert.equal(exported.changes.length,350);
+  assert.deepEqual(exported.changes[349],{kind:"File removed",detail:"gone.py"});
+  const actual=diff(a,b);
+  assert.deepEqual(comparisonExport(a,b,actual).changes,actual.map(([kind,detail])=>({kind,detail})));
 }
 // Conservative dependency formatting normalization
 assert.equal(normalizeDependency("requests (<3, >=2)"), normalizeDependency("requests>=2,<3"));
