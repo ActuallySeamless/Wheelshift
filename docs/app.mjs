@@ -100,10 +100,21 @@ if (typeof document !== "undefined") {
     selection?.addRange(range);
     feedback.textContent="The command is selected. Press Ctrl+C, or Cmd+C on macOS, to copy it.";
   });
-  async function localFile(input) {
+  async function localFile(input, side) {
     const file=byId(input).files[0];
-    if(!file || file.size>33554432) throw Error("Choose a wheel up to 32 MiB.");
-    return readWheel(await file.arrayBuffer());
+    if(!file || file.size>33554432) throw Error(`${side}: Choose a wheel up to 32 MiB.`);
+    let buffer;
+    try {
+      buffer=await file.arrayBuffer();
+    } catch {
+      // A system read error may include the local path.
+      throw Error(`${side}: Could not read the selected file.`);
+    }
+    try {
+      return await readWheel(buffer);
+    } catch(error) {
+      throw Error(`${side}: ${error.message}`);
+    }
   }
   form.addEventListener("submit",async event=>{
     event.preventDefault();
@@ -113,7 +124,7 @@ if (typeof document !== "undefined") {
     try {
       const project=byId("project").value.trim();
       const [a,b]=await Promise.all(byId("local").checked ?
-        [localFile("oldFile"),localFile("newFile")] :
+        [localFile("oldFile","Before"),localFile("newFile","After")] :
         [published(project,byId("old").value.trim()),published(project,byId("new").value.trim())]);
       rows=diff(a,b); comparison=comparisonExport(a,b,rows);
       status.textContent=a.name+"  "+a.version+" → "+b.version+"  ·  "+(b.size>=a.size?"+":"")+(b.size-a.size).toLocaleString()+" B  ·  "+rows.length+" changes";
