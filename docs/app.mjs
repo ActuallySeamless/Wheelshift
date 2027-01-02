@@ -18,6 +18,9 @@ export function paginate(items, page = 1, pageSize = PAGE_SIZE) {
   };
 }
 
+export function comparisonExport(before,after,rows) {
+  return {project:before.name,before:{version:before.version,size:before.size},after:{version:after.version,size:after.size},size_delta:after.size-before.size,changes:rows.map(([kind,detail])=>({kind,detail}))};
+}
 export function formatCount(view) {
   if (!view.total) return "Showing 0 of 0 matches";
   const range = `Showing ${view.start}–${view.end} of ${view.total} matches`;
@@ -27,7 +30,7 @@ export function formatCount(view) {
 if (typeof document !== "undefined") {
   const byId = id => document.getElementById(id);
   const form = byId("compare"), status=byId("status"), results=byId("results");
-  let rows=[], page=1;
+  let rows=[], page=1, comparison=null;
   function render() {
     const filter=byId("search").value.toLowerCase();
     byId("clearFilter").hidden = !filter;
@@ -55,7 +58,16 @@ if (typeof document !== "undefined") {
     }
   }
 
-  byId("search").addEventListener("input", () => { page=1; render(); });
+  byId("exportJson")?.addEventListener("click",() => {
+  if(!comparison) return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(comparison,null,2)+"\n"],{type:"application/json"}));
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=`${comparison.project}-${comparison.before.version}-to-${comparison.after.version}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+});
+byId("search").addEventListener("input", () => { page=1; render(); });
   byId("clearFilter")?.addEventListener("click", () => { byId("search").value = ""; page = 1; render(); byId("search").focus(); });
   byId("prevPage")?.addEventListener("click", () => { if (page > 1) { page--; render(); } });
   byId("nextPage")?.addEventListener("click", () => { page++; render(); });
@@ -103,7 +115,7 @@ if (typeof document !== "undefined") {
       const [a,b]=await Promise.all(byId("local").checked ?
         [localFile("oldFile"),localFile("newFile")] :
         [published(project,byId("old").value.trim()),published(project,byId("new").value.trim())]);
-      rows=diff(a,b);
+      rows=diff(a,b); comparison=comparisonExport(a,b,rows);
       status.textContent=a.name+"  "+a.version+" → "+b.version+"  ·  "+(b.size>=a.size?"+":"")+(b.size-a.size).toLocaleString()+" B  ·  "+rows.length+" changes";
       byId("search").value="";
       page=1;
