@@ -61,6 +61,34 @@ class PyPITests(unittest.TestCase):
         local = self.folder / self.releases["1"][0]["filename"]
         self.assertEqual(compare_pypi("orchard", "latest", str(local)).before, "2")
 
+    def test_verbose_local_output_keeps_spaced_wheel_names_private(self):
+        spaced = self.folder / "my wheels"
+        spaced.mkdir()
+        before = spaced / "before wheel.whl"
+        after = spaced / "after wheel.whl"
+        before.write_bytes(
+            self.files[
+                "https://files.pythonhosted.org/" + self.releases["1"][0]["filename"]
+            ]
+        )
+        after.write_bytes(
+            self.files[
+                "https://files.pythonhosted.org/" + self.releases["2"][0]["filename"]
+            ]
+        )
+        self.fetcher.reset_mock()
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(main([str(before), str(after), "--verbose", "--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["project"], "orchard")
+        self.assertEqual(
+            err.getvalue().strip(), "wheelshift: before wheel.whl -> after wheel.whl"
+        )
+        self.assertNotIn("my wheels", err.getvalue())
+        self.assertNotIn(str(spaced), err.getvalue())
+        self.fetcher.assert_not_called()
+
     def test_verbose_reports_selected_build_and_tag_on_stderr(self):
         extra = dict(self.releases["2"][0], filename="orchard-2-4-py2.py3-none-any.whl")
         self.releases["2"].append(extra)
@@ -128,6 +156,32 @@ class PyPITests(unittest.TestCase):
         with self.assertWarns(UserWarning):
             compare_pypi("orchard", "1", "2")
         self.assertEqual(len(history("orchard")), 1)
+
+    def test_history_ignores_prereleases_and_yanked_files_together(self):
+        # A newer release candidate (3rc1) and a withdrawn stable release (3)
+        # must not displace the two usable stable wheels, and no wheel bytes
+        # may be fetched while building the history.
+        stable = self.releases["2"][0]
+        yanked = dict(
+            stable,
+            filename="orchard-3-py3-none-any.whl",
+            url="https://files.pythonhosted.org/orchard-3-py3-none-any.whl",
+            yanked=True,
+        )
+        self.releases["3"] = [yanked]
+        self.fetcher.reset_mock()
+
+        rows = history("orchard", limit=2)
+        self.assertEqual([row["version"] for row in rows], ["1", "2"])
+        self.assertEqual(
+            [row["filename"] for row in rows],
+            [self.releases["1"][0]["filename"], stable["filename"]],
+        )
+        self.assertEqual(self.fetcher.call_count, 1)
+        self.assertEqual(
+            self.fetcher.call_args_list[0].args,
+            ("https://pypi.org/pypi/orchard/json", 32 * 1024 * 1024),
+        )
 
     def test_bad_name(self):
         with self.assertRaises(ValueError):

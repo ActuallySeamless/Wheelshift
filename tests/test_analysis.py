@@ -48,6 +48,61 @@ class AnalysisTests(unittest.TestCase):
     def test_no_execution(self):
         self.assertFalse(self.inspect("raise Exception()", ""))
 
+    def test_all_reexports_list_and_tuple(self):
+        for old_all, new_all in (
+            ('__all__ = ["helper", "keep"]', '__all__ = ["keep"]'),
+            ('__all__ = ("helper", "keep")', '__all__ = ("keep",)'),
+            (
+                '__all__: list[str] = ["helper", "keep"]',
+                '__all__: list[str] = ["keep"]',
+            ),
+        ):
+            with self.subTest(old_all=old_all):
+                old = f"from ._impl import helper, keep\n{old_all}\n"
+                new = f"from ._impl import helper, keep\n{new_all}\n"
+                changes = self.inspect(old, new)
+                self.assertEqual(
+                    [(c.kind, c.detail) for c in changes],
+                    [("api.removed", "app.py:helper")],
+                )
+
+    def test_all_removed_name_reported_once_with_or_without_definition(self):
+        old = 'def run(): pass\n__all__ = ["run"]\n'
+        kept_def = "def run(): pass\n__all__ = []\n"
+        dropped_def = "__all__ = []\n"
+        for new in (kept_def, dropped_def):
+            with self.subTest(new=new):
+                changes = self.inspect(old, new)
+                self.assertEqual(
+                    [(c.kind, c.detail) for c in changes],
+                    [("api.removed", "app.py:run")],
+                )
+
+    def test_all_dynamic_expression_not_executed(self):
+        old = "__all__ = [name for name in [raise_boom()]]\n"
+        new = "__all__ = build_exports()\n"
+        self.assertEqual(self.inspect(old, new), [])
+
+    def test_all_skips_export_comparison_when_new_all_is_dynamic(self):
+        old = 'from helper import run\n__all__ = ["run"]\n'
+        cases = (
+            'from helper import run\n__all__ = list(("run",))\n',
+            'from helper import run\n__all__ = []\n__all__.append("run")\n',
+            'from helper import run\n__all__ = []\nif True:\n    __all__ = ["run"]\n',
+        )
+        for new in cases:
+            with self.subTest(new=new):
+                self.assertEqual(self.inspect(old, new), [])
+
+    def test_all_dynamic_new_still_reports_removed_definition(self):
+        old = 'def run(): pass\n__all__ = ["run"]\n'
+        new = '__all__ = list(("run",))\n'
+        changes = self.inspect(old, new)
+        self.assertEqual(
+            [(c.kind, c.detail) for c in changes],
+            [("api.removed", "app.py:run")],
+        )
+
     def test_constructor(self):
         self.assertTrue(
             self.inspect("class A:\n def __init__(self): pass", "class A: pass")
@@ -64,6 +119,30 @@ class AnalysisTests(unittest.TestCase):
             compare(path, path, pins=["my_lib==4"]).changes[0].kind,
             "dependency.conflict",
         )
+
+    def test_direct_url_pin_diagnostics(self):
+        path = build(
+            self.folder,
+            "1",
+            dependencies=(
+                "My-Tool @ https://example.org/my_tool-1.2.0-py3-none-any.whl",
+                "Optional-Tool @ https://example.org/opt-1.0.whl ; extra == 'dev'",
+            ),
+        )
+        matched = compare(path, path, pins=["my_tool==1.2.0"])
+        self.assertTrue(matched.needs_review)
+        self.assertEqual(
+            [(c.severity, c.kind, c.detail) for c in matched.changes],
+            [
+                (
+                    "review",
+                    "dependency.conflict",
+                    "My-Tool uses a direct URL, cannot verify 1.2.0",
+                )
+            ],
+        )
+        self.assertEqual(compare(path, path, pins=["unrelated==1.0"]).changes, ())
+        self.assertEqual(compare(path, path, pins=["optional-tool==1.0"]).changes, ())
 
     def test_equivalent_pins(self):
         path = build(self.folder, "1", dependencies=("My-Lib>=2",))

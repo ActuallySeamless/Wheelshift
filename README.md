@@ -107,7 +107,7 @@ Review items include removed files, removed or retargeted console and GUI entry 
 After building both wheels on Ubuntu with Python 3.10+, add this step. Each pattern must match one wheel. The action checks signatures by default, writes a job summary and saves `wheelshift.html` in the working directory.
 
 ```yaml
-- uses: ActuallySeamless/Wheelshift@v0.4.0
+- uses: ActuallySeamless/Wheelshift@v0.4.1
   with:
     before: baseline/dist/*.whl
     after: dist/*.whl
@@ -130,15 +130,80 @@ if report.needs_review:
 
 The [v1 JSON schema](https://actuallyseamless.github.io/Wheelshift/schemas/report.v1.schema.json) covers comparison reports. JSON includes `project`, `before`, `after`, `size_delta` and an ordered list of `changes` with severity, kind and detail. Size is the uncompressed payload in bytes, excluding the distribution's metadata directory.
 
+GUI launchers (`gui_scripts`) are compared too. Run from a repository checkout, this builds two tiny wheels with the same console command whose only difference is the GUI entry point target, then prints the resulting change:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from examples.demo import build
+
+from wheelshift import compare
+
+with TemporaryDirectory() as tmp:
+    before = build(
+        Path(tmp),
+        "1.0",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.gui:main",
+    )
+    after = build(
+        Path(tmp),
+        "1.1",
+        commands="orchard = orchard.cli:main",
+        gui_commands="orchard-gui = orchard.app:main",
+    )
+    report = compare(before, after)
+
+for change in report.changes:
+    print(change.severity, change.kind, change.detail)
+```
+
+The retargeted launcher produces a `gui_command.changed` review item. A changed console command would produce `command.changed` instead. Because it is a review item, adding `--fail-on-review` to the equivalent CLI comparison exits with status 1, so a release pipeline can stop when a GUI launcher moves.
+
+## Reading the report from PowerShell
+
+After running `python examples/demo.py`, substitute the paths to your demo wheels below. PowerShell can print the project name and filter the JSON report to review items. Quoted paths work with spaces.
+
+```powershell
+$before = "C:\My Builds\orchard-1.0-py3-none-any.whl"
+$after = "C:\My Builds\orchard-1.1-py3-none-any.whl"
+$report = wheelshift "$before" "$after" --json | ConvertFrom-Json
+$report.project
+$report.changes | Where-Object { $_.severity -eq "review" } | Format-Table kind, detail -AutoSize
+```
+
+This lists only the review items, one row per change. If you also pass `--fail-on-review`, check `$LASTEXITCODE` afterwards: `1` means review items were found, not that the JSON was invalid.
+
+## Saving the report when the CI gate fails
+
+In a job with read-only `contents` permission, add the following steps after building the baseline and candidate wheels. The action writes `wheelshift.html` before it exits with status 1 for review findings, but a later workflow step does not run after a failed step unless you ask for it. Add an upload step with `if: always()` so the report is still saved as a workflow artifact when the gate fails:
+
+```yaml
+- uses: ActuallySeamless/Wheelshift@v0.4.1
+  with:
+    before: baseline/dist/*.whl
+    after: dist/*.whl
+    fail-on-review: 'true'
+- name: Save the comparison report
+  if: always()
+  uses: actions/upload-artifact@v7
+  with:
+    name: wheelshift-report
+    path: wheelshift.html
+    if-no-files-found: warn
+```
+
+`if-no-files-found: warn` covers the other failure mode: if an input wheel is missing or a pattern matches nothing, the comparison never runs and no report is written. The upload step then warns instead of failing and masking the original input error, while the job still fails for the real reason. Downloading the `wheelshift-report` artifact needs no write access, so the job can keep read-only `permissions`.
+
 ## Scope
 
-- File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or RECORD.
+- File edits use ZIP size and CRC32. This can miss collisions. Wheelshift does not verify integrity, signatures or `RECORD`.
 - Dependencies are compared as parsed requirements where possible. Unparseable lines fall back to text comparison. A changed constraint appears as a removal and an addition.
-- Only console scripts, GUI scripts (`gui_scripts`), Requires-Python and Requires-Dist are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
+- Only console scripts, GUI scripts (`gui_scripts`), `Requires-Python` and `Requires-Dist` are tracked inside the metadata directory. Each metadata file read is limited to 4 MiB.
 - Repeat `--pin name==version` to test direct candidate requirements against concrete versions for the running interpreter without extras. Unlisted packages are ignored. This does not resolve transitive dependencies.
-- `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. Re-exports, decorators, dynamic attributes and compiled extensions are outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
+- `--api` flags removed public definitions and changed parameter lists in Python source. Some changes are compatible. The next release also checks for removed re-exports when both modules declare a statically readable `__all__` list or tuple. Dynamic export lists, decorators, dynamic attributes and compiled extensions remain outside its scope. Unparseable or oversized modules trigger review (2 MiB per module, 32 MiB per wheel).
 - Use trusted build artifacts. This tool does not validate every wheel field or guarantee compatibility.
 
 ## Contributors
 
-See the [contributors list](https://github.com/ActuallySeamless/Wheelshift/graphs/contributors) for credit and the [contribution guide](https://github.com/ActuallySeamless/Wheelshift/blob/main/CONTRIBUTING.md) for development and testing. Browse [good first issues](https://github.com/ActuallySeamless/Wheelshift/labels/good%20first%20issue) to get started.
+See the [contributors list](https://github.com/ActuallySeamless/Wheelshift/graphs/contributors) for credit and the [contribution guide](https://github.com/ActuallySeamless/Wheelshift/blob/main/CONTRIBUTING.md) to get started. Browse [open tasks](https://github.com/ActuallySeamless/Wheelshift/labels/help%20wanted).

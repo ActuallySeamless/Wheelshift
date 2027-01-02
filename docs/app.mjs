@@ -33,6 +33,7 @@ if (typeof document !== "undefined") {
   let rows=[], page=1, comparison=null;
   function render() {
     const filter=byId("search").value.toLowerCase();
+    byId("clearFilter").hidden = !filter;
     const visible=rows.filter(row=>row.join(" ").toLowerCase().includes(filter));
     const view=paginate(visible, page);
     page=view.page;
@@ -67,17 +68,38 @@ if (typeof document !== "undefined") {
   URL.revokeObjectURL(url);
 });
 byId("search").addEventListener("input", () => { page=1; render(); });
+  byId("clearFilter")?.addEventListener("click", () => { byId("search").value = ""; page = 1; render(); byId("search").focus(); });
   byId("prevPage")?.addEventListener("click", () => { if (page > 1) { page--; render(); } });
   byId("nextPage")?.addEventListener("click", () => { page++; render(); });
   function switchMode() {
     const local=byId("local").checked;
     byId("remoteFields").hidden=byId("remoteFields").disabled=local;
     byId("files").hidden=byId("files").disabled=!local;
+    byId("localCommand").hidden=!local;
+    byId("copyStatus").textContent="";
     results.hidden=true;
     status.textContent="";
   }
   byId("source").addEventListener("change",switchMode);
   switchMode();
+  byId("copyLocal").addEventListener("click",async()=>{
+    const feedback=byId("copyStatus");
+    const code=byId("localCli");
+    const command=code.textContent.trim();
+    if(navigator.clipboard?.writeText){
+      try{
+        await navigator.clipboard.writeText(command);
+        feedback.textContent="Copied. Replace the placeholder paths with your local wheels.";
+        return;
+      }catch{}
+    }
+    const range=document.createRange();
+    range.selectNodeContents(code);
+    const selection=window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    feedback.textContent="The command is selected. Press Ctrl+C, or Cmd+C on macOS, to copy it.";
+  });
   async function localFile(input) {
     const file=byId(input).files[0];
     if(!file || file.size>33554432) throw Error("Choose a wheel up to 32 MiB.");
