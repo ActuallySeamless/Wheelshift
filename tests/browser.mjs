@@ -3,14 +3,53 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {readWheel,diff,normalizeDependency} from "../docs/wheels.mjs";
 import {paginate,formatCount,comparisonExport} from "../docs/app.mjs";
-const load=async v=>readWheel(await new Blob([await readFile("examples/orchard-"+v+"-py3-none-any.whl")]).arrayBuffer());
-const a=await load("1.0"), b=await load("1.1");
+const load=async v=>new Blob([await readFile("examples/orchard-"+v+"-py3-none-any.whl")]);
+const before=await load("1.0"), after=await load("1.1");
+const a=await readWheel(await before.arrayBuffer()), b=await readWheel(await after.arrayBuffer());
 assert.equal(b.size-a.size,3);
 assert.equal(a.name,"orchard");
 assert.deepEqual(diff(a,a),[]);
 assert.equal(diff(a,b).length,4);
 assert.throws(()=>diff(a,{...b,name:"different"}));
 await assert.rejects(readWheel(new ArrayBuffer(20)));
+
+// Submit the same local form again after replacing a bad selection.
+{
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, {
+      value: "", addEventListener(type, fn) { this[type] = fn; }, replaceChildren() {},
+    });
+    return elements.get(id);
+  }
+  const container = () => ({append() {}});
+  globalThis.document = {getElementById: element, createElement: container, createDocumentFragment: container};
+  try {
+    element("local").checked = true;
+    await import("../docs/app.mjs?local-form");
+    const bad = new Blob(["not a wheel"]);
+    async function submit(oldFile, newFile) {
+      element("oldFile").files = [oldFile];
+      element("newFile").files = [newFile];
+      await element("compare").submit({preventDefault() {}});
+      assert.equal(element("run").disabled, false);
+      return element("status").textContent;
+    }
+    assert.match(await submit(before, bad), /^After: Unsupported ZIP directory/);
+    assert.match(await submit(bad, after), /^Before: Unsupported ZIP directory/);
+    assert.match(await submit({size: 33554433}, after), /^Before: .*32 MiB/);
+    assert.match(await submit(before, undefined), /^After: .*32 MiB/);
+    const unreadable = {size: 1, async arrayBuffer() { throw Error("Cannot read /private/package.whl"); }};
+    const message = await submit(before, unreadable);
+    assert.match(message, /^After:/);
+    assert.doesNotMatch(message, /private|package\.whl/);
+    assert.equal(element("results").hidden, true);
+    assert.match(await submit(before, after), /^orchard .*4 changes$/);
+    assert.equal(element("results").hidden, false);
+  } finally {
+    delete globalThis.document;
+  }
+}
 
 // Pagination boundary tests: 0, 300, and 301 matches.
 const empty = paginate([], 1);
