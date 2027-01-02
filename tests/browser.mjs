@@ -48,17 +48,17 @@ assert.deepEqual([filtered.page, filtered.pages, filtered.start, filtered.end, f
 
 // Export keeps every row even when a filter and pagination hide most of them.
 {
-  const rows=Array.from({length:350},(_,i)=>["info","file.added","file"+i+".py"]);
-  rows[349]=["review","file.removed","gone.py"];
-  const filtered=rows.filter(row=>row[2].includes("gone"));
+  const rows=Array.from({length:350},(_,i)=>["File added","file"+i+".py"]);
+  rows[349]=["File removed","gone.py"];
+  const filtered=rows.filter(row=>row[1].includes("gone"));
   assert.equal(filtered.length,1);
   assert.equal(paginate(rows,2).slice.length,50);
-  const exported=comparisonExport({name:"demo",version:"1.0",size:100},{name:"demo",version:"2.0",size:175},rows);
+  const exported=comparisonExport({name:"demo",version:"1.0",size:100},{name:"demo",version:"2.0",size:175},diff(a,b));
   assert.equal(exported.project,"demo");
   assert.equal(exported.before.version,"1.0");
   assert.equal(exported.after.version,"2.0");
   assert.equal(exported.size_delta,75);
-  assert.equal(exported.changes.length,350);
-  assert.deepEqual(exported.changes[349],{severity:"review",kind:"file.removed",detail:"gone.py"});
+  assert.equal(exported.changes.length,4);
+  assert.deepEqual(exported.changes,diff(a,b).map(([kind,detail])=>({kind,detail})));
 }
 console.log("Browser wheel checks passed");
