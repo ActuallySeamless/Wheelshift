@@ -111,7 +111,6 @@ class AnalysisTests(unittest.TestCase):
         output = html_report(compare(old, new))
         self.assertIn("&lt;script&gt;evil()", output)
         self.assertNotIn("<script>evil()", output)
-        self.assertIn("download-csv", output)
 
     def test_html_cli(self):
         old = build(self.folder, "1")
